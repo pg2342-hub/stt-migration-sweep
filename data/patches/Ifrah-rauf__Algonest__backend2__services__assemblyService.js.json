@@ -1,0 +1,35 @@
+{
+ "repo": "Ifrah-rauf/Algonest",
+ "path": "backend2/services/assemblyService.js",
+ "findings": [
+  {
+   "rule": "top-level-summarization",
+   "severity": "fails now",
+   "line": 43,
+   "code": "summarization:true,"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "top-level-summarization",
+   "fixed": true,
+   "what_changed": "Removed summarization, summary_model, summary_type and auto_chapters from the transcript request (they return errors since Oct 20, 2026) and added a getSummary call to the Speech Understanding endpoint with summary_type \"bullets\", whose result now fills the summary field."
+  }
+ ],
+ "developer_note": "Since Oct 20, 2026 AssemblyAI rejects transcript requests with summarization or auto_chapters, so startTranscription was failing. The patch removes those options and gets the bullet summary from the Speech Understanding endpoint after the transcript completes. auto_chapters has no direct replacement in the migration notes, so `chapters` will now be undefined. Check that the controller and frontend can handle that.",
+ "needs_developer_decision": "Choose the summarization effort (\"low\" or \"medium\"). The patch sets \"low\". Also decide how to replace chapters. One option is an LLM Gateway prompt over transcript.text that returns topic sections. Otherwise, drop the field from the response.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "top-level-summarization"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 43,
+  "diff": "--- a/backend2/services/assemblyService.js\n+++ b/backend2/services/assemblyService.js\n@@ -39,14 +39,8 @@\n                 audio_url: audioUrl,\n                // Mentor/student separation\n                 speaker_labels:true,\n-                // Summary generation\n-                summarization:true,\n-                summary_model:\"informative\",\n-                summary_type:\"bullets\",\n                 // Useful for AlgoNest analytics\n-                sentiment_analysis:true,\n-                // Creates topic sections\n-                auto_chapters:true\n+                sentiment_analysis:true\n             }\n         );\n         return response.data.id;\n@@ -80,6 +74,37 @@\n         );\n     }\n };\n+// Summary generation via Speech Understanding (top-level summarization was removed)\n+const getSummary = async(transcriptId)=>{\n+    try {\n+        const response = await axios.post(\n+            \"https://llm-gateway.assemblyai.com/v1/understanding\",\n+            {\n+                transcript_id: transcriptId,\n+                speech_understanding: {\n+                    request: {\n+                        summarization: {\n+                            summary_type: \"bullets\",\n+                            effort: \"low\"\n+                        }\n+                    }\n+                }\n+            },\n+            {\n+                headers: {\n+                    authorization: ASSEMBLY_API_KEY\n+                }\n+            }\n+        );\n+        return response.data.speech_understanding?.response?.summarization?.summary;\n+    } catch(error){\n+        console.log(\n+            \"Summary error:\",\n+            error.response?.data || error.message\n+        );\n+        throw error;\n+    }\n+};\n // Main function called by controller\n export const analyzeMeeting = async(audioBuffer)=>{\n     const audioUrl =\n@@ -88,13 +113,15 @@\n         await startTranscription(audioUrl);\n     const result =\n         await getTranscriptResult(transcriptId);\n+    const summary =\n+        await getSummary(transcriptId);\n     return {\n         fullTranscript:\n             result.text,\n         conversation:\n             result.utterances,\n         summary:\n-            result.summary,\n+            summary,\n         chapters:\n             result.chapters,\n         sentiment:"
+ }
+}

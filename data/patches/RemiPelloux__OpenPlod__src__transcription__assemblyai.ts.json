@@ -1,0 +1,35 @@
+{
+ "repo": "RemiPelloux/OpenPlod",
+ "path": "src/transcription/assemblyai.ts",
+ "findings": [
+  {
+   "rule": "word-boost",
+   "severity": "changes behavior",
+   "line": 40,
+   "code": "...(options.vocabulary?.length ? { word_boost: options.vocabulary } : {}) }) }));"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "word-boost",
+   "fixed": true,
+   "what_changed": "The transcript request now sends options.vocabulary as keyterms_prompt instead of word_boost."
+  }
+ ],
+ "developer_note": "word_boost is a Universal-2-only parameter that STT-3.7 does not support, and requests using it can be routed to Universal-2. The patch sends the same vocabulary list as keyterms_prompt. Check that your vocabulary stays within the limit: 1,000 phrases on assemblyai-stt-3-7, but only 200 on universal-2. universal-2 is still this engine's default when options.model is unset.",
+ "needs_developer_decision": "Decide whether the default speech_models value should stay ['universal-2'] or move to ['assemblyai-stt-3-7', 'universal-2']. This decides whether keyterms_prompt is capped at 200 or 1,000 phrases, so you may want to truncate or validate options.vocabulary to match.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "word-boost"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/src/transcription/assemblyai.ts\n+++ b/src/transcription/assemblyai.ts\n@@ -37,7 +37,7 @@\n         options.onCheckpoint?.({ phase: 'submitting' });\n         const submitted = z.object({ id: remoteId }).parse(await request('transcript', { method: 'POST', body: JSON.stringify({ audio_url: uploaded.upload_url, speech_models: [options.model || 'universal-2'],\n           speaker_labels: options.diarize === true, ...(options.language && options.language !== 'auto' ? { language_code: options.language, language_detection: false } : { language_detection: true }),\n-          ...(options.vocabulary?.length ? { word_boost: options.vocabulary } : {}) }) }));\n+          ...(options.vocabulary?.length ? { keyterms_prompt: options.vocabulary } : {}) }) }));\n         id = submitted.id;\n         options.onCheckpoint?.({ phase: 'polling', remoteId: id });\n       }"
+ }
+}

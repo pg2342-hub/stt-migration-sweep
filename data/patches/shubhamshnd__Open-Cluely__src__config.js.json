@@ -1,0 +1,35 @@
+{
+ "repo": "shubhamshnd/Open-Cluely",
+ "path": "src/config.js",
+ "findings": [
+  {
+   "rule": "retiring-streaming-model",
+   "severity": "stops working Feb 1, 2027",
+   "line": 21,
+   "code": "'universal-streaming-english',"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "retiring-streaming-model",
+   "fixed": true,
+   "what_changed": "Replaced universal-streaming-english and universal-streaming-multilingual with 'assemblyai-stt-3-7-realtime' as the only (and default) configured AssemblyAI streaming model."
+  }
+ ],
+ "developer_note": "universal-streaming-english and universal-streaming-multilingual retire on February 1, 2027. After that date, streaming sessions that request them will stop working. This patch makes 'assemblyai-stt-3-7-realtime' the only configured model; the endpoint and message protocol stay the same. Saved settings that still name an old model will fall back to the new default through resolveAssemblyAiSpeechModel. Search the rest of the code for any branches on the old model names, such as special handling for multilingual or language detection, and check that the new model covers the languages your users speak.",
+ "needs_developer_decision": "Confirm that a single 'assemblyai-stt-3-7-realtime' entry is enough for users who relied on universal-streaming-multilingual. The migration notes do not list its streaming language coverage, so verify this against AssemblyAI's model docs before the February 1, 2027 retirement.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "retiring-streaming-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 3,
+  "diff": "--- a/src/config.js\n+++ b/src/config.js\n@@ -18,8 +18,7 @@\n // AssemblyAI speech model configuration.\n // The first model in this list is treated as the default model everywhere.\n const ASSEMBLY_AI_SPEECH_MODELS = [\n-  'universal-streaming-english',\n-  'universal-streaming-multilingual'\n+  'assemblyai-stt-3-7-realtime'\n ];\n \n // Programming language configuration."
+ }
+}

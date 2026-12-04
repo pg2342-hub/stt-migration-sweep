@@ -1,0 +1,35 @@
+{
+ "repo": "BAEM1N/langchain-langgraph-deepagents-notebooks",
+ "path": "tests/test_provider_update_contracts.py",
+ "findings": [
+  {
+   "rule": "py-realtime-class",
+   "severity": "fails now",
+   "line": 40,
+   "code": "self.assertFalse(hasattr(aai, \"RealtimeTranscriber\"))"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "py-realtime-class",
+   "fixed": false,
+   "what_changed": "Nothing changed. Line 40 asserts that aai.RealtimeTranscriber is absent, which guards against the old API rather than using it. The test already imports RealTimeTranscriber and StreamingParameters from assemblyai.streaming.v3, so this looks like a false positive."
+  }
+ ],
+ "developer_note": "This file does not use the removed v2 RealtimeTranscriber. Line 40 checks that it is absent, and the streaming test already targets assemblyai.streaming.v3, so I made no edits. Your materials and the required token \"StreamingParameters(sample_rate=16000, encoding=Encoding.pcm_s16le)\" don't set speech_model. They will rely on the default model, and universal-streaming-english/multilingual retire Feb 1, 2027. Consider adding speech_model=\"assemblyai-stt-3-7-realtime\" (or \"assemblyai-stt-3-7-realtime-agent\" for the voice agent) to the materials and to this required token together.",
+ "needs_developer_decision": "Two decisions are yours. First, whether to update the voice materials (notebooks, docs, book chapters) and this test's required token to pass speech_model explicitly, choosing between assemblyai-stt-3-7-realtime and -realtime-agent. Second, whether to move the assemblyai version pin from 1.6.1 to the current 1.10.11; any change to the pin must be made in both the test and your environment.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [],
+  "rules_left": [
+   "py-realtime-class"
+  ],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 0,
+  "diff": ""
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "repo": "veris-ai/riley-agent",
+ "path": "assemblyai/app/main.py",
+ "findings": [
+  {
+   "rule": "voice-agent-api",
+   "severity": "being retired, date not announced",
+   "line": 56,
+   "code": "ASSEMBLYAI_AGENT_URL = \"wss://agents.assemblyai.com/v1/ws\""
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "voice-agent-api",
+   "fixed": false,
+   "what_changed": "No code changed. This file is built entirely on the retiring Voice Agent API: the agents.assemblyai.com WebSocket, the stored-agent REST endpoint, the session.update/input.audio/reply.audio/tool.result protocol, and the BYO-LLM proxy. Replacing it is a rebuild, not an in-file patch."
+  }
+ ],
+ "developer_note": "This service depends entirely on the Voice Agent API (wss://agents.assemblyai.com/v1/ws and the /v1/agents stored-agent REST endpoint), which is being retired. Once it shuts down, every /voice call and the startup agent creation will fail. No safe in-file patch exists, so nothing was changed. The replacement is a rebuild on the LiveKit or Pipecat reference setup: streaming STT on assemblyai-stt-3-7-realtime-agent at wss://streaming.assemblyai.com/v3/ws (map your 800 ms min_silence / 4000 ms max_silence to min_turn_silence / max_turn_silence, and keep vad_threshold), your LLM for the tool calls, and a separate Text-to-Speech step for replies and the greeting.",
+ "needs_developer_decision": "Choose LiveKit or Pipecat for the rebuild. Decide which LLM to run there: gpt-4.1-mini directly from OpenAI with parallel_tool_calls=false, or a model from AssemblyAI's LLM Gateway. Choose a TTS voice to replace 'ivy'. Check sample rates: the STT input sample_rate must match the actor's 24 kHz PCM16 stream, or you need to resample to 16 kHz, and the TTS output must be 24 kHz PCM16 for the actor.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [],
+  "rules_left": [
+   "voice-agent-api"
+  ],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 0,
+  "diff": ""
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "repo": "Prashant-thakur77/Beacon",
+ "path": "src/beacon/aai.py",
+ "findings": [
+  {
+   "rule": "top-level-summarization",
+   "severity": "fails now",
+   "line": 126,
+   "code": "\"summarization\": True,"
+  },
+  {
+   "rule": "voice-agent-api",
+   "severity": "being retired, date not announced",
+   "line": 37,
+   "code": "\"agents.eu.assemblyai.com,agents.us.assemblyai.com,agents.assemblyai.com\","
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "top-level-summarization",
+   "fixed": true,
+   "what_changed": "Removed summarization/summary_model/summary_type from the transcript request; after the transcript completes, summarise() now POSTs the transcript_id to the Speech Understanding endpoint (summary_type bullets, effort low) and reads speech_understanding.response.summarization.summary."
+  },
+  {
+   "rule": "voice-agent-api",
+   "fixed": false,
+   "what_changed": "Left unchanged: the session lookup on agents.*.assemblyai.com depends on the Voice Agent API, which needs a rebuild rather than a patch."
+  }
+ ],
+ "developer_note": "Since Oct 20, 2026 the top-level summarization request in summarise() returns an error, so session summaries were failing; the patch transcribes without it and then asks the Speech Understanding endpoint for a bullet summary of the same (PII-redacted) transcript. There is no 'informative' summary model anymore, and the extra call uses the existing 15 s _TIMEOUT, so check the summary style and that the call finishes in time on long sessions. The Voice Agent API (agents.assemblyai.com sessions, recordings and web/src/voice/assemblyai.ts) is being retired; the replacement is assemblyai-stt-3-7-realtime-agent + LLM Gateway + Text-to-Speech via the LiveKit or Pipecat reference setups, and session(), audio_url(), audit_session() and summarise_session() will need a new source for the call recording once that rebuild is done.",
+ "needs_developer_decision": "Choose the summarization effort ('low' was set, 'medium' is the other option), and plan the Voice Agent API rebuild including where session recordings will come from afterwards.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "top-level-summarization"
+  ],
+  "rules_left": [
+   "voice-agent-api"
+  ],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 31,
+  "diff": "--- a/src/beacon/aai.py\n+++ b/src/beacon/aai.py\n@@ -39,6 +39,7 @@\n     if h.strip()\n )\n API = \"https://api.assemblyai.com/v2\"\n+UNDERSTANDING = \"https://llm-gateway.assemblyai.com/v1/understanding\"\n _TIMEOUT = 15\n _SUMMARY_WAIT_SECONDS = 90\n _cache: dict[str, str] = {}\n@@ -123,11 +124,8 @@\n     \"\"\"\n     body: dict[str, Any] = {\n         \"audio_url\": url,\n-        \"summarization\": True,\n-        # `informative` reads like a postmortem; `conversational` needs speaker\n-        # labels and, on a single mixed channel, invents a cast of speakers.\n-        \"summary_model\": \"informative\",\n-        \"summary_type\": \"bullets\",\n+        # Summary is requested afterwards through Speech Understanding; the\n+        # top-level summarization options return errors since Oct 20, 2026.\n         \"redact_pii\": True,\n         \"redact_pii_policies\": [\n             \"person_name\",\n@@ -147,8 +145,29 @@\n     while time.time() < deadline:\n         got = _json(\"GET\", f\"{API}/transcript/{job['id']}\")\n         if got.get(\"status\") == \"completed\":\n+            su = _json(\n+                \"POST\",\n+                UNDERSTANDING,\n+                {\n+                    \"transcript_id\": got.get(\"id\"),\n+                    \"speech_understanding\": {\n+                        \"request\": {\n+                            \"summarization\": {\n+                                \"summary_type\": \"bullets\",\n+                                \"effort\": \"low\",\n+                            }\n+                        }\n+                    },\n+                },\n+            )\n+            summary = (\n+                ((su.get(\"speech_understanding\") or {}).get(\"response\") or {}).get(\n+                    \"summarization\"\n+                )\n+                or {}\n+            )\n             return {\n-                \"summary\": str(got.get(\"summary\") or \"\").strip(),\n+                \"summary\": str(summary.get(\"summary\") or \"\").strip(),\n                 \"text\": str(got.get(\"text\") or \"\").strip(),\n                 \"transcript_id\": got.get(\"id\"),\n                 \"seconds\": got.get(\"audio_duration\"),"
+ }
+}

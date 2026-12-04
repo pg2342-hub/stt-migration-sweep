@@ -1,0 +1,48 @@
+{
+ "repo": "Bilalishaquee/AI-SALES",
+ "path": "server/services/transcriptionService.js",
+ "findings": [
+  {
+   "rule": "js-realtime-class",
+   "severity": "fails now",
+   "line": 15,
+   "code": "const rt = this.client.realtime.createService({"
+  },
+  {
+   "rule": "word-boost",
+   "severity": "changes behavior",
+   "line": 17,
+   "code": "wordBoost: ['sales', 'product', 'pricing', 'demo', 'contract', 'budget', 'ROI', 'solution'],"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "js-realtime-class",
+   "fixed": true,
+   "what_changed": "Replaced client.realtime.createService (inactive v2 URL) with client.streaming.transcriber using speechModel 'assemblyai-stt-3-7-realtime', and switched the 'transcript'/FinalTranscript handler to a 'turn' handler that fires on end_of_turn and reads turn.transcript."
+  },
+  {
+   "rule": "word-boost",
+   "fixed": true,
+   "what_changed": "Replaced word_boost/boost_param with keyterms_prompt in both pre-recorded calls; removed wordBoost/boostParam from the streaming config since v3 has no equivalent with those names."
+  }
+ ],
+ "developer_note": "Real-time transcription currently fails on connect because the old realtime service points at the retired v2 endpoint; the patch moves it to the v3 streaming transcriber on assemblyai-stt-3-7-realtime and handles 'turn' events (end_of_turn) instead of FinalTranscript. Audio must still be 16 kHz pcm_s16le, and v3 turn events do not carry the old confidence/audio_start/audio_end fields, so those values in transcriptData will be undefined/0 unless you derive them from turn.words. Pre-recorded calls now send your terms as keyterms_prompt instead of word_boost/boost_param, which would otherwise route requests to Universal-2.",
+ "needs_developer_decision": "The streaming sales keyterms were dropped because the notes don't give the JS streaming option name for keyterms_prompt (streaming allows up to 100); confirm the SDK option and re-add if you want them. Also consider setting speech_models: ['assemblyai-stt-3-7', 'universal-2'] on the pre-recorded calls, since accounts without it change default model on Dec 8, 2026.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "js-realtime-class"
+  ],
+  "rules_left": [
+   "word-boost"
+  ],
+  "new_rules": [],
+  "claims_match_checks": false,
+  "changed_lines": 19,
+  "diff": "--- a/server/services/transcriptionService.js\n+++ b/server/services/transcriptionService.js\n@@ -12,21 +12,20 @@\n   // Start real-time transcription\n   async startRealTimeTranscription(callId, onTranscript, onError) {\n     try {\n-      const rt = this.client.realtime.createService({\n+      const rt = this.client.streaming.transcriber({\n         sampleRate: 16000,\n-        wordBoost: ['sales', 'product', 'pricing', 'demo', 'contract', 'budget', 'ROI', 'solution'],\n-        boostParam: 'high',\n+        speechModel: 'assemblyai-stt-3-7-realtime',\n         encoding: 'pcm_s16le'\n       });\n \n-      rt.on('transcript', (transcript) => {\n-        if (transcript.message_type === 'FinalTranscript') {\n+      rt.on('turn', (transcript) => {\n+        if (transcript.end_of_turn) {\n           const transcriptData = {\n             id: Date.now().toString(),\n             callId,\n-            text: transcript.text,\n+            text: transcript.transcript,\n             confidence: transcript.confidence,\n-            speaker: this.detectSpeaker(transcript),\n+            speaker: this.detectSpeaker({ text: transcript.transcript }),\n             timestamp: new Date(),\n             words: transcript.words || [],\n             startTime: transcript.audio_start || 0,\n@@ -83,8 +82,7 @@\n         iab_categories: true,\n         content_safety: true,\n         language_code: options.language || config.TRANSCRIPTION_LANGUAGE,\n-        word_boost: options.wordBoost || ['sales', 'product', 'pricing', 'demo', 'contract', 'budget'],\n-        boost_param: 'high',\n+        keyterms_prompt: options.wordBoost || ['sales', 'product', 'pricing', 'demo', 'contract', 'budget'],\n         punctuate: true,\n         format_text: true,\n         dual_channel: options.dualChannel || false\n@@ -119,8 +117,7 @@\n         sentiment_analysis: true,\n         entity_detection: true,\n         language_code: options.language || config.TRANSCRIPTION_LANGUAGE,\n-        word_boost: options.wordBoost || ['sales', 'product', 'pricing'],\n-        boost_param: 'high'\n+        keyterms_prompt: options.wordBoost || ['sales', 'product', 'pricing']\n       });\n \n       return {"
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "repo": "abhiram-ar/aicademy-backend",
+ "path": "services/AI_Preprocessing_service/extractTranscriptFromAudio.ts",
+ "findings": [
+  {
+   "rule": "deprecated-async-model",
+   "severity": "changes behavior",
+   "line": 13,
+   "code": "speech_model: 'nano', //change to 'best' in production"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "deprecated-async-model",
+   "fixed": true,
+   "what_changed": "Replaced the deprecated speech_model: 'nano' (and the stale 'change to best' comment) with speech_models: ['assemblyai-stt-3-7', 'universal-2'] in the transcribe call."
+  }
+ ],
+ "developer_note": "The 'nano' model is deprecated, and AssemblyAI already routes requests for it to a replacement, so your accuracy, language coverage and price can change without notice. The patch sets speech_models: ['assemblyai-stt-3-7', 'universal-2'] explicitly: STT-3.7 handles its 32 languages and Universal-2 handles the rest. Your old comment about switching to 'best' is removed because 'best' is deprecated too. Nano was the low-cost tier, so check the per-hour price against your budget, and make sure your assemblyai JS SDK is recent enough (e.g. 4.43.x) that the speech_models field type-checks.",
+ "needs_developer_decision": "",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "deprecated-async-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/services/AI_Preprocessing_service/extractTranscriptFromAudio.ts\n+++ b/services/AI_Preprocessing_service/extractTranscriptFromAudio.ts\n@@ -10,7 +10,7 @@\n         const startTime = Date.now();\n         const transcript = await assemblyAIClient.transcripts.transcribe({\n             audio: audioPath,\n-            speech_model: 'nano', //change to 'best' in production\n+            speech_models: ['assemblyai-stt-3-7', 'universal-2'],\n         });\n         const timeTaken = Date.now() - startTime;\n         logSuccessWithTimestamp(`transcript extraction completed in ${timeTaken}ms`);"
+ }
+}

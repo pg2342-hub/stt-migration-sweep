@@ -1,0 +1,35 @@
+{
+ "repo": "yumanuralfath/NextPortoYuma",
+ "path": "src/lib/AssemblyAi.js",
+ "findings": [
+  {
+   "rule": "deprecated-async-model",
+   "severity": "changes behavior",
+   "line": 12,
+   "code": "speech_model: \"nano\","
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "deprecated-async-model",
+   "fixed": true,
+   "what_changed": "Replaced the deprecated speech_model: \"nano\" with speech_models: [\"assemblyai-stt-3-7\", \"universal-2\"] in the transcribe request."
+  }
+ ],
+ "developer_note": "The \"nano\" model is deprecated, and AssemblyAI now routes these requests to a replacement model, so accuracy, language coverage and price can change without notice. The patch pins speech_models to [\"assemblyai-stt-3-7\", \"universal-2\"], which keeps language_detection working: STT-3.7 handles its 32 languages and Universal-2 handles the rest. Nano was the cheapest tier, so check the per-hour pricing against your usage. Separately, NEXT_PUBLIC_ASSEMBLY_AI_API_KEY exposes your API key to the browser, so consider moving this call to a server route.",
+ "needs_developer_decision": "Check that the cost of STT-3.7 and Universal-2 is acceptable now that the cheaper nano tier is gone.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "deprecated-async-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/src/lib/AssemblyAi.js\n+++ b/src/lib/AssemblyAi.js\n@@ -9,7 +9,7 @@\n export const transcribeAudio = async (FILE_URL) => {\n   const data = {\n     audio: FILE_URL,\n-    speech_model: \"nano\",\n+    speech_models: [\"assemblyai-stt-3-7\", \"universal-2\"],\n     language_detection: true,\n   };\n "
+ }
+}

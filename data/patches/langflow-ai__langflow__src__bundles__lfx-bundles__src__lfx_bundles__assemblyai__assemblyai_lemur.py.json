@@ -1,0 +1,35 @@
+{
+ "repo": "langflow-ai/langflow",
+ "path": "src/bundles/lfx-bundles/src/lfx_bundles/assemblyai/assemblyai_lemur.py",
+ "findings": [
+  {
+   "rule": "lemur",
+   "severity": "fails now",
+   "line": 145,
+   "code": "result = transcript_group.lemur.task("
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "lemur",
+   "fixed": true,
+   "what_changed": "Replaced transcript_group.lemur.task/summarize/question, aai.LemurQuestion and aai.LemurModel with a single aai.LLMGateway().chat.completions.create call that sends the prompt plus the joined transcript text; summary and question-answer endpoints are now expressed as prompts, and the result is returned as {\"response\": ...}."
+  }
+ ],
+ "developer_note": "LeMUR is deprecated and the assemblyai Python SDK removed aai.Lemur, aai.LemurModel and aai.LemurQuestion in 1.0.0, so this component fails to import or run on current SDKs. The patch sends the transcript text with the prompt (or a built summary/Q&A prompt) to LLM Gateway and returns {\"response\": text}; the Final Model dropdown now maps to one LLM_GATEWAY_MODEL constant, and the Temperature input is no longer sent because the migration notes don't cover it for LLM Gateway. Q&A output is now free text instead of LeMUR's structured answer list, so check any downstream nodes that read the old response shape. Also confirm aai.TranscriptGroup still works in the SDK version you pin.",
+ "needs_developer_decision": "Choose the LLM Gateway model for LLM_GATEWAY_MODEL; the value set is a placeholder to verify. Then decide whether to replace the Claude 3 options in the Final Model dropdown with real LLM Gateway model IDs and whether to pass temperature again.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "lemur"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 50,
+  "diff": "--- a/src/bundles/lfx-bundles/src/lfx_bundles/assemblyai/assemblyai_lemur.py\n+++ b/src/bundles/lfx-bundles/src/lfx_bundles/assemblyai/assemblyai_lemur.py\n@@ -3,6 +3,10 @@\n from lfx.io import DataInput, DropdownInput, FloatInput, IntInput, MultilineInput, Output, SecretStrInput\n from lfx.log.logger import logger\n from lfx.schema.data import Data\n+\n+# TODO(developer): choose the LLM Gateway model. The LeMUR Claude 3 model names have no direct equivalent;\n+# confirm this ID is offered on https://llm-gateway.assemblyai.com/v1 for your account.\n+LLM_GATEWAY_MODEL = \"claude-sonnet-4-5-20250929\"\n \n \n class AssemblyAILeMUR(Component):\n@@ -141,42 +145,34 @@\n \n     def perform_lemur_action(self, transcript_group: aai.TranscriptGroup, endpoint: str) -> dict:\n         logger.info(\"Endpoint:\", endpoint, type(endpoint))\n+        transcript_text = \"\\n\\n\".join(t.text or \"\" for t in transcript_group.transcripts)\n         if endpoint == \"task\":\n-            result = transcript_group.lemur.task(\n-                prompt=self.prompt,\n-                final_model=self.get_final_model(self.final_model),\n-                temperature=self.temperature,\n-                max_output_size=self.max_output_size,\n-            )\n+            prompt = self.prompt\n         elif endpoint == \"summary\":\n-            result = transcript_group.lemur.summarize(\n-                final_model=self.get_final_model(self.final_model),\n-                temperature=self.temperature,\n-                max_output_size=self.max_output_size,\n-            )\n+            prompt = \"Summarize the following transcript(s).\"\n         elif endpoint == \"question-answer\":\n             questions = self.questions.split(\",\")\n-            questions = [aai.LemurQuestion(question=q) for q in questions]\n-            result = transcript_group.lemur.question(\n-                questions=questions,\n-                final_model=self.get_final_model(self.final_model),\n-                temperature=self.temperature,\n-                max_output_size=self.max_output_size,\n+            questions = [q.strip() for q in questions]\n+            prompt = \"Answer each of the following questions based on the transcript(s):\\n\" + \"\\n\".join(\n+                f\"- {q}\" for q in questions\n             )\n         else:\n             msg = f\"Endpoint not supported: {endpoint}\"\n             raise ValueError(msg)\n \n-        return result.dict()\n+        # LeMUR was replaced by LLM Gateway\n+        gateway = aai.LLMGateway()\n+        completion = gateway.chat.completions.create(\n+            model=self.get_final_model(self.final_model),\n+            messages=[{\"role\": \"user\", \"content\": prompt + \"\\n\\n\" + transcript_text}],\n+            max_tokens=self.max_output_size,\n+        )\n \n-    def get_final_model(self, model_name: str) -> aai.LemurModel:\n-        if model_name == \"claude3_5_sonnet\":\n-            return aai.LemurModel.claude3_5_sonnet\n-        if model_name == \"claude3_opus\":\n-            return aai.LemurModel.claude3_opus\n-        if model_name == \"claude3_haiku\":\n-            return aai.LemurModel.claude3_haiku\n-        if model_name == \"claude3_sonnet\":\n-            return aai.LemurModel.claude3_sonnet\n+        return {\"response\": completion.choices[0].message.content}\n+\n+    def get_final_model(self, model_name: str) -> str:\n+        if model_name in {\"claude3_5_sonnet\", \"claude3_opus\", \"claude3_haiku\", \"claude3_sonnet\"}:\n+            # LeMUR model names have no LLM Gateway equivalent; all map to LLM_GATEWAY_MODEL.\n+            return LLM_GATEWAY_MODEL\n         msg = f\"Model name not supported: {model_name}\"\n         raise ValueError(msg)"
+ }
+}

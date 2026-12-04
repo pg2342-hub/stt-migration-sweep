@@ -1,0 +1,35 @@
+{
+ "repo": "attevon-llc/OpenTranscribe",
+ "path": "backend/app/services/asr/assemblyai_provider.py",
+ "findings": [
+  {
+   "rule": "word-boost",
+   "severity": "changes behavior",
+   "line": 43,
+   "code": "return True  # word_boost"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "word-boost",
+   "fixed": true,
+   "what_changed": "Replaced word_boost with keyterms_prompt in TranscriptionConfig. Vocabulary is still capped at 1,000 and is sent as None when empty. Updated the supports_vocabulary comment to match."
+  }
+ ],
+ "developer_note": "word_boost is a Universal-2-only parameter, and a request that includes it can be routed to Universal-2 instead of STT-3.7. The patch sends your vocabulary as keyterms_prompt instead (capped at 1,000 phrases, None when empty). Universal-2 accepts at most 200 keyterms, so lower the cap for the \"universal-multilingual\" path if users can supply larger lists. Also check that your installed assemblyai SDK version accepts keyterms_prompt; the file header still says >=0.30.0, while the migration notes are based on 1.10.11.",
+ "needs_developer_decision": "_model_map still points to deprecated models (universal-3-pro, slam-1, nano), and accounts that send no speech_models move to assemblyai-stt-3-7 on Dec 8, 2026. Decide whether to switch speech_models to [\"assemblyai-stt-3-7\", \"universal-2\"]. That was not part of this patch.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "word-boost"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 8,
+  "diff": "--- a/backend/app/services/asr/assemblyai_provider.py\n+++ b/backend/app/services/asr/assemblyai_provider.py\n@@ -40,7 +40,7 @@\n         return True\n \n     def supports_vocabulary(self) -> bool:\n-        return True  # word_boost\n+        return True  # keyterms_prompt\n \n     def supports_translation(self) -> bool:\n         return False\n@@ -151,9 +151,9 @@\n             language_code=None if detect_language else config.language,\n             punctuate=True,\n             format_text=True,\n-            # The SDK types this `List[str]` (not Optional); an empty list is its \"no\n-            # boost\" value \u2014 set_word_boost() stores None for any falsy list.\n-            word_boost=(config.vocabulary or [])[:1000],\n+            # keyterms_prompt replaces word_boost (Universal-2 only). Up to 1,000 phrases on\n+            # STT-3.7, 200 on Universal-2; send None when there is no vocabulary.\n+            keyterms_prompt=(config.vocabulary or [])[:1000] or None,\n         )\n \n         if progress_callback:"
+ }
+}

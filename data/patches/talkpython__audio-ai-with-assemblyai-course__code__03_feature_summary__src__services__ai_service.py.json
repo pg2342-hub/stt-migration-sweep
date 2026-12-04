@@ -1,0 +1,35 @@
+{
+ "repo": "talkpython/audio-ai-with-assemblyai-course",
+ "path": "code/03_feature_summary/src/services/ai_service.py",
+ "findings": [
+  {
+   "rule": "lemur",
+   "severity": "fails now",
+   "line": 161,
+   "code": "lemur_client = assemblyai.lemur.Lemur()"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "lemur",
+   "fixed": true,
+   "what_changed": "Removed the assemblyai.lemur / LemurTaskResponse / LemurModel imports (they no longer exist in SDK 1.x) and replaced both lemur_client.task() calls with aai.LLMGateway().chat.completions.create(), sending the prompt plus transcript text and reading choices[0].message.content."
+  }
+ ],
+ "developer_note": "LeMUR was deprecated on March 31, 2026, and the Python SDK removed the Lemur classes in 1.0.0, so this module currently fails at import time. The patch sends both summary prompts (TL;DR and key moments) to LLM Gateway instead. Each request includes the prompt plus the transcript text, with max_tokens=2000. The temperature=0.25 setting was dropped because the migration notes don't cover it. Before running, set LLM_GATEWAY_MODEL near the top of the file, because the placeholder value will be rejected.",
+ "needs_developer_decision": "LemurModel.basic has no direct LLM Gateway equivalent, so choose which LLM Gateway model to use and set it in LLM_GATEWAY_MODEL. Also decide whether to re-add temperature=0.25 if your chosen model and the Gateway support it.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "lemur"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 44,
+  "diff": "--- a/code/03_feature_summary/src/services/ai_service.py\n+++ b/code/03_feature_summary/src/services/ai_service.py\n@@ -5,8 +5,7 @@\n from typing import Optional, Any\n \n import assemblyai\n-import assemblyai.lemur\n-from assemblyai import TranscriptStatus, LemurTaskResponse, LemurModel\n+from assemblyai import TranscriptStatus\n \n from db.transcripts import (\n     EpisodeTranscript,\n@@ -18,6 +17,9 @@\n \n regex_tlrd = re.compile('^Here is a [0-9]+ sentence .+:')\n regex_moments = re.compile('^Here is a [0-9]+ bullet point .+:')\n+\n+# TODO: Choose an LLM Gateway model. LemurModel.basic has no LLM Gateway equivalent.\n+LLM_GATEWAY_MODEL = \"TODO-choose-llm-gateway-model\"\n \n \n async def full_transcript_for_episode(podcast_id: str, episode_number: int) -> Optional[EpisodeTranscript]:\n@@ -150,35 +152,27 @@\n     # Step 4: Create transcript text.\n     transcript: str = ' '.join(w.text for w in db_transcript.words)\n \n-    # Step 5: Send the request to LeMUR.\n+    # Step 5: Send the request to LLM Gateway.\n     # First for TL;DR, second for key moments\n-    # BTW, Lemur.task() is blocking...\n+    # BTW, gateway.chat.completions.create() is blocking...\n     #\n-    # Please use\n-    # future = lemur_client.task_async(...)\n-    # resp = await run_future(future)\n-    #\n-    lemur_client = assemblyai.lemur.Lemur()\n+    gateway = assemblyai.LLMGateway()\n \n-    print('Summarizing with LeMUR, TL;DR mode.')\n-    resp: LemurTaskResponse = lemur_client.task(\n-        tldr_prompt,\n-        final_model=LemurModel.basic,\n-        max_output_size=2000,\n-        temperature=0.25,\n-        input_text=transcript\n+    print('Summarizing with LLM Gateway, TL;DR mode.')\n+    completion = gateway.chat.completions.create(\n+        model=LLM_GATEWAY_MODEL,\n+        messages=[{\"role\": \"user\", \"content\": tldr_prompt + \"\\n\\n\" + transcript}],\n+        max_tokens=2000,\n     )\n-    db_transcript.summary_tldr = resp.response.strip()\n+    db_transcript.summary_tldr = completion.choices[0].message.content.strip()\n \n-    print('Summarizing with LeMUR, key moments mode.')\n-    resp: LemurTaskResponse = lemur_client.task(\n-        moments_prompt,\n-        final_model=LemurModel.basic,\n-        max_output_size=2000,\n-        temperature=0.25,\n-        input_text=transcript\n+    print('Summarizing with LLM Gateway, key moments mode.')\n+    completion = gateway.chat.completions.create(\n+        model=LLM_GATEWAY_MODEL,\n+        messages=[{\"role\": \"user\", \"content\": moments_prompt + \"\\n\\n\" + transcript}],\n+        max_tokens=2000,\n     )\n-    db_transcript.summary_bullets = resp.response.strip()\n+    db_transcript.summary_bullets = completion.choices[0].message.content.strip()\n \n     # Step 6: Remove LLM restatements at the start of the response:\n     # Here is a 5 sentence summary of the key details from the transcript in the style of an ArsTechnica tech reporter:"
+ }
+}

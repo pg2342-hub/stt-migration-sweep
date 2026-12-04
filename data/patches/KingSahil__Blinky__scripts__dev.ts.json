@@ -1,0 +1,35 @@
+{
+ "repo": "KingSahil/Blinky",
+ "path": "scripts/dev.ts",
+ "findings": [
+  {
+   "rule": "voice-agent-api",
+   "severity": "being retired, date not announced",
+   "line": 553,
+   "code": "csp: `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "voice-agent-api",
+   "fixed": false,
+   "what_changed": "Left unchanged. Line 553 only allowlists wss://agents.assemblyai.com in the dev-time Tauri CSP; the actual Voice Agent client lives elsewhere in the app and needs a rebuild, not a patch here."
+  }
+ ],
+ "developer_note": "This file only references the Voice Agent API through the CSP connect-src allowlist (wss://agents.assemblyai.com), so nothing here breaks by itself, but the app code that opens that socket will stop working when the Voice Agent API is retired. The replacement is a rebuild on assemblyai-stt-3-7-realtime-agent streaming (wss://streaming.assemblyai.com/v3/ws) plus LLM Gateway plus Text-to-Speech, using the LiveKit or Pipecat reference setups. Once that's done, remove wss://agents.assemblyai.com from this CSP and from the matching CSP in your Tauri config. If the webview calls LLM Gateway directly, add https://llm-gateway.assemblyai.com to both CSPs.",
+ "needs_developer_decision": "Whether to rebuild the voice agent on LiveKit or Pipecat, and which LLM model to use through LLM Gateway; after that, update the CSP hosts accordingly.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [],
+  "rules_left": [
+   "voice-agent-api"
+  ],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 0,
+  "diff": ""
+ }
+}

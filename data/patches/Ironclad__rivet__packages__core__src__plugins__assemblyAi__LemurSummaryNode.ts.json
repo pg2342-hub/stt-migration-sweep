@@ -1,0 +1,35 @@
+{
+ "repo": "Ironclad/rivet",
+ "path": "packages/core/src/plugins/assemblyAi/LemurSummaryNode.ts",
+ "findings": [
+  {
+   "rule": "lemur",
+   "severity": "fails now",
+   "line": 104,
+   "code": "const { response } = await client.lemur.summary(params);"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "lemur",
+   "fixed": true,
+   "what_changed": "Replaced client.lemur.summary(params) with a POST to the OpenAI-compatible LLM Gateway chat completions endpoint, fetching transcript text via client.transcripts.get when transcript IDs are given and folding context/answer_format into the prompt."
+  }
+ ],
+ "developer_note": "LeMUR was deprecated on March 31, 2026, so this node's client.lemur.summary call can no longer be relied on. The patch fetches the transcript text (or uses input_text) and sends a summarize prompt with your context and answer_format to https://llm-gateway.assemblyai.com/v1/chat/completions. It reads the API key from the plugin config key 'assemblyAiApiKey'. Check that this matches the key getClient uses in lemurHelpers.ts. The node's final_model setting is now ignored in favor of the LLM_GATEWAY_MODEL constant.",
+ "needs_developer_decision": "Pick the LLM Gateway model in LLM_GATEWAY_MODEL; the value in the patch is a placeholder. You could also map the node's final_model option to Gateway model names. Also decide whether to keep the LemurSummaryParams type and the LeMUR naming and UI text for this node.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "lemur"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 38,
+  "diff": "--- a/packages/core/src/plugins/assemblyAi/LemurSummaryNode.ts\n+++ b/packages/core/src/plugins/assemblyAi/LemurSummaryNode.ts\n@@ -22,6 +22,9 @@\n   lemurInputDefinitions,\n } from './lemurHelpers.js';\n import { pluginNodeDefinition } from '../../model/NodeDefinition.js';\n+\n+// TODO: choose the LLM Gateway model to use for summaries. LeMUR final_model values do not map to LLM Gateway model names.\n+const LLM_GATEWAY_MODEL = 'claude-sonnet-4-5-20250929';\n \n export type LemurSummaryNode = ChartNode<'assemblyAiLemurSummary', LemurSummaryNodeData>;\n \n@@ -101,7 +104,40 @@\n       params.answer_format = data.answer_format;\n     }\n \n-    const { response } = await client.lemur.summary(params);\n+    // LeMUR was deprecated on March 31, 2026; send the transcript text to LLM Gateway instead.\n+    const apiKey = context.getPluginConfig('assemblyAiApiKey');\n+    if (!apiKey) {\n+      throw new Error('AssemblyAI API key not set.');\n+    }\n+\n+    let transcriptText = params.input_text ?? '';\n+    if (!transcriptText && params.transcript_ids?.length) {\n+      const transcripts = await Promise.all(params.transcript_ids.map((id) => client.transcripts.get(id)));\n+      transcriptText = transcripts.map((t) => t.text ?? '').join('\\n\\n');\n+    }\n+\n+    let prompt = 'Summarize the following transcript.';\n+    if (params.context) {\n+      prompt += `\\n\\nContext: ${typeof params.context === 'string' ? params.context : JSON.stringify(params.context)}`;\n+    }\n+    if (params.answer_format) {\n+      prompt += `\\n\\nAnswer format: ${params.answer_format}`;\n+    }\n+\n+    const gatewayResponse = await fetch('https://llm-gateway.assemblyai.com/v1/chat/completions', {\n+      method: 'POST',\n+      headers: { authorization: apiKey, 'content-type': 'application/json' },\n+      body: JSON.stringify({\n+        model: LLM_GATEWAY_MODEL,\n+        messages: [{ role: 'user', content: prompt + '\\n\\n' + transcriptText }],\n+        max_tokens: params.max_output_size ?? 1000,\n+      }),\n+    });\n+    if (!gatewayResponse.ok) {\n+      throw new Error(`LLM Gateway request failed: ${gatewayResponse.status} ${await gatewayResponse.text()}`);\n+    }\n+    const completion = await gatewayResponse.json();\n+    const response: string = completion.choices[0].message.content;\n \n     return {\n       ['response' as PortId]: {"
+ }
+}

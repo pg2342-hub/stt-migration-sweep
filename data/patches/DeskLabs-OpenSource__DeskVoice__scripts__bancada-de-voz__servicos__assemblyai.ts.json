@@ -1,0 +1,35 @@
+{
+ "repo": "DeskLabs-OpenSource/DeskVoice",
+ "path": "scripts/bancada-de-voz/servicos/assemblyai.ts",
+ "findings": [
+  {
+   "rule": "retiring-streaming-model",
+   "severity": "stops working Feb 1, 2027",
+   "line": 33,
+   "code": "const MODELO = \"universal-streaming-multilingual\";"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "retiring-streaming-model",
+   "fixed": true,
+   "what_changed": "MODELO changed from 'universal-streaming-multilingual' to 'assemblyai-stt-3-7-realtime'. This is the transcription model, not the voice-agent one. The endpoint, the query params and the Begin/Turn/Termination handling stay the same."
+  }
+ ],
+ "developer_note": "universal-streaming-multilingual retires February 1, 2027, after which this service's sessions will stop working. The patch switches MODELO to assemblyai-stt-3-7-realtime. The endpoint and message protocol do not change, and the Begin check now compares against the new model name. The new model is listed at $0.30/hr, but USD_POR_HORA is still 0.15 and the pricing source text, label and header comment still describe the multilingual model, so the bench's reported costs will be understated until you update them.",
+ "needs_developer_decision": "Update USD_POR_HORA, preco.fonte/conferidoEm and rotulo to the pricing and label you want for assemblyai-stt-3-7-realtime (the migration notes list $0.30/hr, and they do not say whether keyterms cost extra). Also confirm the new realtime model covers the languages you benchmark, such as Portuguese and Spanish; the notes do not list its streaming languages.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "retiring-streaming-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/scripts/bancada-de-voz/servicos/assemblyai.ts\n+++ b/scripts/bancada-de-voz/servicos/assemblyai.ts\n@@ -30,7 +30,7 @@\n \n export const VARIAVEL_DA_CHAVE = \"BANCADA_ASSEMBLYAI_API_KEY\";\n const URL_PADRAO = \"wss://streaming.assemblyai.com/v3/ws\";\n-const MODELO = \"universal-streaming-multilingual\";\n+const MODELO = \"assemblyai-stt-3-7-realtime\";\n const MAX_TERMOS = 100;\n const USD_POR_HORA = 0.15;\n "
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "repo": "JoshuaThadi/Artificial-Intelligence",
+ "path": "Artifical Inteligence Projects/AI Voice Assistant/JOne/JOne.py",
+ "findings": [
+  {
+   "rule": "py-realtime-class",
+   "severity": "fails now",
+   "line": 19,
+   "code": "self.transcriber = aai.RealtimeTranscriber("
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "py-realtime-class",
+   "fixed": true,
+   "what_changed": "Replaced aai.RealtimeTranscriber (v2, inactive endpoint) with assemblyai.streaming.v3 StreamingClient using StreamingParameters(sample_rate=16000, speech_model='assemblyai-stt-3-7-realtime-agent'); handlers now take (client, event), final transcripts are Turn events with end_of_turn=True and text in .transcript, and stop uses disconnect(terminate=True)."
+  }
+ ],
+ "developer_note": "aai.RealtimeTranscriber no longer exists in the Python SDK 1.x and the v2 realtime endpoint it used is inactive, so this assistant cannot transcribe at all today. The patch moves it to the v3 StreamingClient on the assemblyai-stt-3-7-realtime-agent model (voice-agent turn detection, $0.45/hr), reads finished turns via end_of_turn and .transcript, and always sends Terminate on stop so sessions are not billed for the 3-hour auto-close. The sample rate was changed from 19000 to 16000 on both the microphone and the connection; keep them matched if you change it. Please test the stop/restart cycle, because generate_ai_response disconnects and reconnects from inside the Turn handler, and the v3 client runs handlers on its own thread.",
+ "needs_developer_decision": "Confirm the agent model (assemblyai-stt-3-7-realtime-agent) is wanted over the cheaper assemblyai-stt-3-7-realtime, and that 16000 Hz is acceptable instead of the original 19000 Hz.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "py-realtime-class"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 51,
+  "diff": "--- a/Artifical Inteligence Projects/AI Voice Assistant/JOne/JOne.py\n+++ b/Artifical Inteligence Projects/AI Voice Assistant/JOne/JOne.py\n@@ -1,4 +1,13 @@\n import assemblyai as aai\n+from assemblyai.streaming.v3 import (\n+    StreamingClient,\n+    StreamingClientOptions,\n+    StreamingParameters,\n+    StreamingEvents,\n+    BeginEvent,\n+    TurnEvent,\n+    TerminationEvent,\n+)\n from elevenlabs import ElevenLabs, stream\n import ollama\n import constants\n@@ -16,45 +25,51 @@\n \n     def start_transcription(self):\n         print(\"\\nReal-time transcription -> \")\n-        self.transcriber = aai.RealtimeTranscriber(\n-            sample_rate=19000,\n-            on_data=self.on_data,\n-            on_error=self.on_error,\n-            on_close=self.on_close,\n+        self.transcriber = StreamingClient(\n+            StreamingClientOptions(api_key=constants.ASSEMBLYAI_API_KEY)\n         )\n+        self.transcriber.on(StreamingEvents.Begin, self.on_open)\n+        self.transcriber.on(StreamingEvents.Turn, self.on_data)\n+        self.transcriber.on(StreamingEvents.Termination, self.on_close)\n+        self.transcriber.on(StreamingEvents.Error, self.on_error)\n \n-        self.transcriber.connect()\n-        microphone_stream = aai.extras.MicrophoneStream(sample_rate=19000)\n+        self.transcriber.connect(\n+            StreamingParameters(\n+                sample_rate=16000,\n+                speech_model=\"assemblyai-stt-3-7-realtime-agent\",\n+            )\n+        )\n+        microphone_stream = aai.extras.MicrophoneStream(sample_rate=16000)\n         self.transcriber.stream(microphone_stream)\n \n     def stop_transcription(self):\n         if self.transcriber:\n-            self.transcriber.close()\n+            self.transcriber.disconnect(terminate=True)\n             self.transcriber = None\n \n-    def on_open(self, session_opened: aai.RealtimeSessionOpened):\n+    def on_open(self, client, session_opened: BeginEvent):\n         pass\n \n-    def on_data(self, transcript: aai.RealtimeTranscript):\n-        if not transcript.text:\n+    def on_data(self, client, transcript: TurnEvent):\n+        if not transcript.transcript:\n             return\n \n-        if isinstance(transcript, aai.RealtimeFinalTranscript):\n-            print(transcript.text)\n+        if transcript.end_of_turn:\n+            print(transcript.transcript)\n             self.generate_ai_response(transcript)\n         else:\n-            print(transcript.text, end=\"\\r\")\n+            print(transcript.transcript, end=\"\\r\")\n \n-    def on_close(self):\n+    def on_close(self, client, event: TerminationEvent):\n         pass\n \n-    def on_error(self, error):\n+    def on_error(self, client, error):\n         print(f\"Error: {error}\")\n \n     def generate_ai_response(self, transcript):\n         self.stop_transcription()\n-        self.full_transcript.append({\"role\": \"user\", \"content\": transcript.text})\n-        print(f'User -> {transcript.text}')\n+        self.full_transcript.append({\"role\": \"user\", \"content\": transcript.transcript})\n+        print(f'User -> {transcript.transcript}')\n \n         ollama_stream = ollama.chat(\n             model=\"deepseek-r1:5b\","
+ }
+}

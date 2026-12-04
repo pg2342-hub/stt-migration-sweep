@@ -1,0 +1,35 @@
+{
+ "repo": "paras-verma7454/Dionysus",
+ "path": "src/lib/assemblyAi.ts",
+ "findings": [
+  {
+   "rule": "top-level-summarization",
+   "severity": "fails now",
+   "line": 24,
+   "code": "auto_chapters: true,"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "top-level-summarization",
+   "fixed": true,
+   "what_changed": "Removed auto_chapters from the transcribe request and replaced the chapters mapping with a POST to the Speech Understanding endpoint (summarization, bullets, medium effort), returning a single whole-meeting entry in the existing summaries shape."
+  }
+ ],
+ "developer_note": "auto_chapters has returned an error since October 20, 2026, so processMeeting currently fails on every meeting. The patch drops auto_chapters and fetches a bullet summary from the Speech Understanding endpoint (llm-gateway.assemblyai.com/v1/understanding). It returns summaries as one entry spanning the whole meeting, keeping the same fields: start, end, gist, headline, summary. gist and headline are now placeholder text, so check any UI or database code that expected several timestamped chapters.",
+ "needs_developer_decision": "Speech Understanding gives one summary, not timestamped chapters. Decide whether the single whole-meeting entry is acceptable, or whether you want per-section chapters. Per-section chapters would mean an LLM Gateway call that segments transcript.text, and you would need to choose the LLM model. Also confirm that summary_type 'bullets' and effort 'medium' suit you.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "top-level-summarization"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 31,
+  "diff": "--- a/src/lib/assemblyAi.ts\n+++ b/src/lib/assemblyAi.ts\n@@ -21,16 +21,31 @@\n export const processMeeting = async (meetingUrl: string) => {\n     const transcript = await client.transcripts.transcribe({\n         audio: meetingUrl,\n-        auto_chapters: true,\n     })\n \n-    const summaries = transcript.chapters?.map(chapter=>({\n-        start: msToTime(chapter.start),\n-        end: msToTime(chapter.end),\n-        gist:chapter.gist,\n-        headline:chapter.headline,\n-        summary: chapter.summary\n-    })) || []\n+    // auto_chapters was retired; Speech Understanding returns one summary for the whole meeting\n+    const understandingRes = await fetch('https://llm-gateway.assemblyai.com/v1/understanding', {\n+        method: 'POST',\n+        headers: {\n+            authorization: process.env.ASSEMBLY_API_KEY || '',\n+            'content-type': 'application/json',\n+        },\n+        body: JSON.stringify({\n+            transcript_id: transcript.id,\n+            speech_understanding: { request: { summarization: { summary_type: 'bullets', effort: 'medium' } } },\n+        }),\n+    })\n+    if (!understandingRes.ok) throw new Error(`Summarization failed: ${understandingRes.status}`)\n+    const understanding = await understandingRes.json()\n+    const summary: string | undefined = understanding?.speech_understanding?.response?.summarization?.summary\n+\n+    const summaries = summary ? [{\n+        start: msToTime(0),\n+        end: msToTime((transcript.audio_duration ?? 0) * 1000),\n+        gist: 'Meeting summary',\n+        headline: 'Meeting summary',\n+        summary\n+    }] : []\n \n     if(!transcript.text) throw new Error('No transcript found')\n "
+ }
+}

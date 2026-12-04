@@ -1,0 +1,35 @@
+{
+ "repo": "activepieces/activepieces",
+ "path": "packages/pieces/community/assemblyai/src/lib/actions/transcripts/transcribe.ts",
+ "findings": [
+  {
+   "rule": "word-boost",
+   "severity": "changes behavior",
+   "line": 116,
+   "code": "props: ['word_boost', 'boost_param', 'custom_spelling'],"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "word-boost",
+   "fixed": true,
+   "what_changed": "createTranscriptParams now sends the user's Word Boost terms as keyterms_prompt and drops word_boost and boost_param. boost_param is Universal-2 only and has no keyterms equivalent. Empty lists are still removed by handleEmptyArrays."
+  }
+ ],
+ "developer_note": "Requests that send word_boost to AssemblyAI can be routed to Universal-2 instead of STT-3.7. This patch keeps the existing Word Boost field but sends its terms as keyterms_prompt (up to 1,000 phrases on STT-3.7, 200 on Universal-2), and it no longer sends boost_param. The prop definitions live in ../../generated/transcribe/props, so update the word_boost/boost_param labels there if you want the UI to say \"Key terms\". Two things to check: keyterms_prompt cannot be combined with prompt on pre-recorded, so make sure no prompt prop is passed alongside it, and confirm your assemblyai SDK version accepts keyterms_prompt in TranscriptParams.",
+ "needs_developer_decision": "Decide whether to rename or replace the generated word_boost and boost_param props with a real keyterms_prompt prop in the generated props file. That change happens outside this file. Separately, this file still exposes speech_model (singular, deprecated) and summarization/summary_model/summary_type/auto_chapters, which return errors since Oct 20, 2026. Those were not in the reported problems and need their own migration: speech_models and the LLM Gateway understanding endpoint.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [],
+  "rules_left": [
+   "word-boost"
+  ],
+  "new_rules": [],
+  "claims_match_checks": false,
+  "changed_lines": 6,
+  "diff": "--- a/packages/pieces/community/assemblyai/src/lib/actions/transcripts/transcribe.ts\n+++ b/packages/pieces/community/assemblyai/src/lib/actions/transcripts/transcribe.ts\n@@ -154,6 +154,12 @@\n   if ('result_info' in transcriptParams)\n     delete transcriptParams['result_info'];\n   if ('auth' in transcriptParams) delete transcriptParams['auth'];\n+  if ('word_boost' in transcriptParams) {\n+    transcriptParams['keyterms_prompt'] = transcriptParams['word_boost'];\n+    delete transcriptParams['word_boost'];\n+  }\n+  if ('boost_param' in transcriptParams)\n+    delete transcriptParams['boost_param'];\n   return transcriptParams as TranscriptParams;\n }\n async function handleWebhookUrl("
+ }
+}

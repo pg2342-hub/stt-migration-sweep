@@ -1,0 +1,35 @@
+{
+ "repo": "rahulbansal16/DictationDaddy",
+ "path": "main.py",
+ "findings": [
+  {
+   "rule": "py-realtime-class",
+   "severity": "fails now",
+   "line": 602,
+   "code": "transcriber = aai.RealtimeTranscriber("
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "py-realtime-class",
+   "fixed": true,
+   "what_changed": "Replaced aai.RealtimeTranscriber (v2) in run_assembly with the v3 StreamingClient on assemblyai-stt-3-7-realtime; handlers now take (client, event), read Begin.id and Turn.transcript/end_of_turn, and the session is closed with disconnect(terminate=True) in a finally block."
+  }
+ ],
+ "developer_note": "The --provider assembly path currently fails: aai.RealtimeTranscriber is gone from the Python SDK 1.x and the v2 realtime endpoint it used is inactive. The patch moves run_assembly to the v3 StreamingClient with the assemblyai-stt-3-7-realtime model, types text only when a Turn has end_of_turn=True, and always sends Terminate on exit so sessions are not billed for the 3-hour auto-close. The sample rate changed from 44.1 kHz to 16 kHz and is now set on both the connection and MicrophoneStream so they match; check this works with your mic. Make sure your installed assemblyai package is 1.x (e.g. 1.10.11).",
+ "needs_developer_decision": "",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "py-realtime-class"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 48,
+  "diff": "--- a/main.py\n+++ b/main.py\n@@ -575,49 +575,49 @@\n def run_assembly():\n \n     import assemblyai as aai\n+    from assemblyai.streaming.v3 import StreamingClient, StreamingClientOptions, StreamingParameters, StreamingEvents, BeginEvent, TurnEvent, TerminationEvent, RealTimeError\n     aai.settings.api_key = os.getenv(\"ASSEMBLY_API_KEY\")\n-    def on_open(session_opened: aai.RealtimeSessionOpened):\n+    def on_open(client, session_opened: BeginEvent):\n     # \"This function is called when the connection has been established.\"\n-        print(\"Session ID:\", session_opened.session_id)\n-\n-    def on_data(transcript: aai.RealtimeTranscript):\n+        print(\"Session ID:\", session_opened.id)\n+\n+    def on_data(client, transcript: TurnEvent):\n     # \"This function is called when a new transcript has been received.\"\n-        if not transcript.text:\n+        if not transcript.transcript:\n             return\n \n-        if isinstance(transcript, aai.RealtimeFinalTranscript):\n-            print(transcript.text, end=\"\\r\\n\")\n-            keyboard.write(textToOutput(transcript.text), delay=0.01)\n+        if transcript.end_of_turn:\n+            print(transcript.transcript, end=\"\\r\\n\")\n+            keyboard.write(textToOutput(transcript.transcript), delay=0.01)\n         else:\n-            print(transcript.text, end=\"\\r\")\n-\n-    def on_error(error: aai.RealtimeError):\n+            print(transcript.transcript, end=\"\\r\")\n+\n+    def on_error(client, error: RealTimeError):\n     # \"This function is called when the connection has been closed.\"\n         print(\"An error occured:\", error)\n \n-    def on_close():\n+    def on_close(client, event: TerminationEvent):\n     # \"This function is called when the connection has been closed.\"\n         print(\"Closing Session\")\n \n-    transcriber = aai.RealtimeTranscriber(\n-    on_data=on_data,\n-    on_error=on_error,\n-    sample_rate=44_100,\n-    on_open=on_open, # optional\n-    on_close=on_close, # optional\n-    )\n+    transcriber = StreamingClient(StreamingClientOptions(api_key=os.getenv(\"ASSEMBLY_API_KEY\")))\n+    transcriber.on(StreamingEvents.Begin, on_open)\n+    transcriber.on(StreamingEvents.Turn, on_data)\n+    transcriber.on(StreamingEvents.Error, on_error)\n+    transcriber.on(StreamingEvents.Termination, on_close)\n \n     # Start the connection\n-    transcriber.connect()\n+    transcriber.connect(StreamingParameters(sample_rate=16000, speech_model=\"assemblyai-stt-3-7-realtime\"))\n \n     # Open a microphone stream\n     print(\"Opening microphone stream\")\n-    microphone_stream = aai.extras.MicrophoneStream()\n+    microphone_stream = aai.extras.MicrophoneStream(sample_rate=16000)\n \n     # Press CTRL+C to abort\n-    transcriber.stream(microphone_stream)\n-\n-    transcriber.close()\n+    try:\n+        transcriber.stream(microphone_stream)\n+    finally:\n+        transcriber.disconnect(terminate=True)\n     \n     print(\"Running Assembly AI\")\n "
+ }
+}

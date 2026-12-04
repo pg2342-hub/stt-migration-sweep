@@ -1,0 +1,47 @@
+{
+ "repo": "ganainy/VibeHired-ai",
+ "path": "server/src/services/transcriptionService.ts",
+ "findings": [
+  {
+   "rule": "js-realtime-class",
+   "severity": "fails now",
+   "line": 27,
+   "code": "return getClient().realtime.transcriber({ sampleRate });"
+  },
+  {
+   "rule": "retiring-streaming-model",
+   "severity": "stops working Feb 1, 2027",
+   "line": 35,
+   "code": "? 'universal-streaming-english'"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "js-realtime-class",
+   "fixed": true,
+   "what_changed": "createRealtimeTranscriber now returns client.streaming.transcriber({ sampleRate, speechModel: 'assemblyai-stt-3-7-realtime' }) instead of the v2 realtime transcriber."
+  },
+  {
+   "rule": "retiring-streaming-model",
+   "fixed": true,
+   "what_changed": "createStreamingTranscriber now uses 'assemblyai-stt-3-7-realtime' instead of universal-streaming-english/multilingual, which retire Feb 1, 2027."
+  }
+ ],
+ "developer_note": "createRealtimeTranscriber used the old realtime class, which connects to the inactive v2 endpoint and fails at connect time. It now returns a v3 streaming transcriber, so any caller that listens for v2 'transcript' events must switch to 'turn' (turn.transcript, turn.end_of_turn) and end sessions with await transcriber.close(). createStreamingTranscriber now pins 'assemblyai-stt-3-7-realtime' instead of the universal-streaming models that retire Feb 1, 2027. Its language argument is now unused, so verify the new model covers the languages you need and that audio is still 16 kHz.",
+ "needs_developer_decision": "Decide whether to keep or remove the now-unused language parameter of createStreamingTranscriber, and confirm the new streaming model covers your non-English users. Separately, and outside this patch, transcribeAudio still requests the deprecated 'universal-3-pro' model. Consider switching it to ['assemblyai-stt-3-7', 'universal-2'] and updating the matching log line.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "js-realtime-class",
+   "retiring-streaming-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 6,
+  "diff": "--- a/server/src/services/transcriptionService.ts\n+++ b/server/src/services/transcriptionService.ts\n@@ -24,16 +24,14 @@\n  * Create a real-time transcriber for streaming audio via WebSocket.\n  */\n export function createRealtimeTranscriber(sampleRate: number = 16000) {\n-  return getClient().realtime.transcriber({ sampleRate });\n+  return getClient().streaming.transcriber({ sampleRate, speechModel: 'assemblyai-stt-3-7-realtime' });\n }\n \n /**\n  * Create a streaming transcriber using AssemblyAI's current v3 streaming API.\n  */\n export function createStreamingTranscriber(sampleRate: number = 16000, language: string = 'auto') {\n-  const speechModel = language === 'en'\n-    ? 'universal-streaming-english'\n-    : 'universal-streaming-multilingual';\n+  const speechModel = 'assemblyai-stt-3-7-realtime';\n \n   return getClient().streaming.transcriber({\n     sampleRate,"
+ }
+}

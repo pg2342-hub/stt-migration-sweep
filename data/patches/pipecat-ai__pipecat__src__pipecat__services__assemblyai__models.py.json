@@ -1,0 +1,35 @@
+{
+ "repo": "pipecat-ai/pipecat",
+ "path": "src/pipecat/services/assemblyai/models.py",
+ "findings": [
+  {
+   "rule": "retiring-streaming-model",
+   "severity": "stops working Feb 1, 2027",
+   "line": 196,
+   "code": "\"universal-streaming-english\","
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "retiring-streaming-model",
+   "fixed": false,
+   "what_changed": "The default speech_model is already 'assemblyai-stt-3-7-realtime-agent', so nothing in this file pins a retiring model by default. I left the retiring values in the speech_model Literal so existing callers keep validating. I added a comment that marks those values as retiring on Feb 1, 2027."
+  }
+ ],
+ "developer_note": "The default speech_model here is already assemblyai-stt-3-7-realtime-agent, which is the right model for voice agents. The Literal still accepts universal-streaming-english, universal-streaming-multilingual and universal-3-5-pro, and those retire on Feb 1, 2027. After that date, connections from anyone who selects them will fail. This patch only adds a comment saying so and does not change validation, because removing the values would break current users before the retirement date.",
+ "needs_developer_decision": "Decide whether to remove the retiring values from the speech_model Literal, either now or before Feb 1, 2027, or to warn on them in handle_deprecated_param. Also decide whether to add 'assemblyai-stt-3-7-realtime', the non-agent model at $0.30/hr, as an allowed option. Apply the same decision to AssemblyAISTTService.Settings, which this file does not contain.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [],
+  "rules_left": [
+   "retiring-streaming-model"
+  ],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/src/pipecat/services/assemblyai/models.py\n+++ b/src/pipecat/services/assemblyai/models.py\n@@ -193,6 +193,8 @@\n     keyterms_prompt: list[str] | None = None\n     prompt: str | None = None\n     speech_model: Literal[\n+        # universal-streaming-english, universal-streaming-multilingual and universal-3-5-pro\n+        # realtime retire Feb 1, 2027; use \"assemblyai-stt-3-7-realtime-agent\" for voice agents.\n         \"universal-streaming-english\",\n         \"universal-streaming-multilingual\",\n         \"u3-rt-pro\","
+ }
+}

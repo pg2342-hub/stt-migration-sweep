@@ -1,0 +1,35 @@
+{
+ "repo": "John-pels/lifejs",
+ "path": "packages/life/models/stt/providers/assembly.ts",
+ "findings": [
+  {
+   "rule": "js-realtime-class",
+   "severity": "fails now",
+   "line": 28,
+   "code": "const transcriber = this.#client.realtime.transcriber({"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "js-realtime-class",
+   "fixed": true,
+   "what_changed": "Replaced client.realtime.transcriber (v2, inactive endpoint) with client.streaming.transcriber using speechModel 'assemblyai-stt-3-7-realtime'; switched the 'transcript' handler to 'turn' (turn.transcript), updated the 'open' payload to { id }, and typed the active-transcriber map from the streaming transcriber's return type."
+  }
+ ],
+ "developer_note": "The old realtime transcriber connects to the v2 endpoint, which is inactive, so every generate() call currently fails at connect(). The patch moves to the v3 streaming transcriber with the assemblyai-stt-3-7-realtime model and pushes each 'turn' event's transcript; close() still ends the session on abort, which matters because unterminated sessions are billed for up to 3 hours. Turn events repeat the growing text of the same turn until end_of_turn is true, so check that your consumer treats them as updates (you can filter on turn.end_of_turn if you only want finals), and confirm the audio you send is 16 kHz PCM16 matching sampleRate.",
+ "needs_developer_decision": "Whether to push every partial turn update or only turns with end_of_turn === true.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "js-realtime-class"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 19,
+  "diff": "--- a/packages/life/models/stt/providers/assembly.ts\n+++ b/packages/life/models/stt/providers/assembly.ts\n@@ -1,4 +1,6 @@\n-import { AssemblyAI, type RealtimeTranscriber } from \"assemblyai\";\n+import { AssemblyAI } from \"assemblyai\";\n+\n+type StreamingTranscriber = ReturnType<AssemblyAI[\"streaming\"][\"transcriber\"]>;\n import { z } from \"zod\";\n import * as op from \"@/shared/operation\";\n import type { STTJob } from \"../types\";\n@@ -14,7 +16,7 @@\n // Model\n export class AssemblySTT extends STTProviderBase<typeof assemblySTTConfig> {\n   readonly #client: AssemblyAI;\n-  readonly #activeTranscribers: Map<string, RealtimeTranscriber> = new Map();\n+  readonly #activeTranscribers: Map<string, StreamingTranscriber> = new Map();\n \n   constructor(config: z.input<typeof assemblySTTConfig>) {\n     super(assemblySTTConfig, config);\n@@ -25,13 +27,14 @@\n     return await op.attempt(async () => {\n       const job = this.createGenerateJob();\n \n-      const transcriber = this.#client.realtime.transcriber({\n+      const transcriber = this.#client.streaming.transcriber({\n         sampleRate: this.config.sampleRate,\n+        speechModel: \"assemblyai-stt-3-7-realtime\",\n       });\n \n-      transcriber.on(\"open\", ({ sessionId }) => {\n+      transcriber.on(\"open\", ({ id }) => {\n         // Session opened\n-        void sessionId;\n+        void id;\n       });\n \n       transcriber.on(\"error\", (error: Error) => {\n@@ -40,8 +43,8 @@\n         }\n       });\n \n-      transcriber.on(\"transcript\", (transcript) => {\n-        if (!transcript.text) return;\n+      transcriber.on(\"turn\", (turn) => {\n+        if (!turn.transcript) return;\n \n         // We can send partials or only finals.\n         // The interface supports continuous stream of text.\n@@ -61,7 +64,7 @@\n         // This implies the consumer (User) handles simple stream of text updates (or maybe the UI filters it).\n         // I will send `transcript.text` whenever available.\n \n-        job.stream.push({ type: \"content\", text: transcript.text });\n+        job.stream.push({ type: \"content\", text: turn.transcript });\n       });\n \n       await transcriber.connect();"
+ }
+}

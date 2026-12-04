@@ -1,0 +1,35 @@
+{
+ "repo": "Hyper-Int/OrcaBot",
+ "path": "frontend/src/hooks/useASR.ts",
+ "findings": [
+  {
+   "rule": "v2-streaming-url",
+   "severity": "fails now",
+   "line": 179,
+   "code": "const ws = new WebSocket(`wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000&token=${token}`);"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "v2-streaming-url",
+   "fixed": true,
+   "what_changed": "Switched the AssemblyAI socket to wss://streaming.assemblyai.com/v3/ws with sample_rate=16000 and speech_model=assemblyai-stt-3-7-realtime, replaced PartialTranscript/FinalTranscript handling with v3 'Turn' messages (transcript + end_of_turn), and changed the stop message from terminate_session to {\"type\": \"Terminate\"}."
+  }
+ ],
+ "developer_note": "The AssemblyAI provider currently fails to connect because the v2 realtime endpoint is inactive; this patch moves it to the v3 endpoint with the assemblyai-stt-3-7-realtime model, reads 'Turn' messages (end_of_turn marks final text), and sends {\"type\": \"Terminate\"} on stop. Audio stays as 16 kHz PCM16 binary frames, which v3 accepts. Check that getAssemblyAIToken() on your control plane issues a v3 streaming temporary token, since a token minted for the old v2 realtime service will likely be rejected by the v3 endpoint.",
+ "needs_developer_decision": "Confirm the backend behind getAssemblyAIToken() (in @/lib/api/cloudflare/asr and the control plane) issues a token valid for v3 streaming; that code is outside this file and the migration notes do not describe the v3 token endpoint.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "v2-streaming-url"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 10,
+  "diff": "--- a/frontend/src/hooks/useASR.ts\n+++ b/frontend/src/hooks/useASR.ts\n@@ -176,7 +176,7 @@\n     // Get temporary token from control plane (real key never reaches the browser)\n     const { token } = await getAssemblyAIToken();\n \n-    const ws = new WebSocket(`wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000&token=${token}`);\n+    const ws = new WebSocket(`wss://streaming.assemblyai.com/v3/ws?sample_rate=16000&speech_model=assemblyai-stt-3-7-realtime&token=${token}`);\n     webSocketRef.current = ws;\n \n     ws.onopen = () => {\n@@ -202,10 +202,8 @@\n \n     ws.onmessage = (event) => {\n       const data = JSON.parse(event.data);\n-      if (data.message_type === \"PartialTranscript\" && data.text) {\n-        onTranscript(data.text, false);\n-      } else if (data.message_type === \"FinalTranscript\" && data.text) {\n-        onTranscript(data.text, true);\n+      if (data.type === \"Turn\" && data.transcript) {\n+        onTranscript(data.transcript, data.end_of_turn === true);\n       }\n     };\n \n@@ -477,7 +475,7 @@\n       stopAudio();\n       // Tell AssemblyAI to flush pending transcripts\n       try {\n-        webSocketRef.current.send(JSON.stringify({ terminate_session: true }));\n+        webSocketRef.current.send(JSON.stringify({ type: \"Terminate\" }));\n       } catch {\n         // Not AssemblyAI or send failed \u2014 Deepgram will flush when audio stops\n       }"
+ }
+}

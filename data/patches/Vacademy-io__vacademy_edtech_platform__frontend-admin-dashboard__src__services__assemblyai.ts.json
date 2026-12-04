@@ -1,0 +1,35 @@
+{
+ "repo": "Vacademy-io/vacademy_edtech_platform",
+ "path": "frontend-admin-dashboard/src/services/assemblyai.ts",
+ "findings": [
+  {
+   "rule": "v2-streaming-url",
+   "severity": "fails now",
+   "line": 153,
+   "code": "`wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000&token=${token}`"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "v2-streaming-url",
+   "fixed": true,
+   "what_changed": "WebSocket now connects to wss://streaming.assemblyai.com/v3/ws with sample_rate=16000 and speech_model=assemblyai-stt-3-7-realtime. Incoming v3 Begin/Turn/Termination messages are mapped to the existing RealtimeTranscript shape. Turn becomes FinalTranscript when end_of_turn is true and PartialTranscript otherwise, so existing callers keep working."
+  }
+ ],
+ "developer_note": "Live transcription currently fails because the v2 realtime endpoint is inactive. This patch moves the socket to the v3 endpoint with assemblyai-stt-3-7-realtime at 16 kHz. It also translates v3 Turn messages back into your existing PartialTranscript/FinalTranscript callbacks. Whatever code sends audio over this socket must now send raw 16 kHz PCM binary frames (about 50 ms each), not base64 JSON. To end a session it must send {\"type\": \"Terminate\"}; unterminated sessions are billed for up to 3 hours.",
+ "needs_developer_decision": "The browser WebSocket still authenticates with a token from the old v2 endpoint, https://api.assemblyai.com/v2/realtime/token. I left that unchanged because the migration notes only cover an Authorization header with the API key, and browsers cannot set that header on a WebSocket. Please confirm a v3-compatible temporary token flow, ideally minted on your backend so the API key is not shipped to the browser. Then update getRealtimeToken to use it.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "v2-streaming-url"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 14,
+  "diff": "--- a/frontend-admin-dashboard/src/services/assemblyai.ts\n+++ b/frontend-admin-dashboard/src/services/assemblyai.ts\n@@ -150,7 +150,7 @@\n         getRealtimeToken()\n             .then((token) => {\n                 const ws = new WebSocket(\n-                    `wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000&token=${token}`\n+                    `wss://streaming.assemblyai.com/v3/ws?sample_rate=16000&speech_model=assemblyai-stt-3-7-realtime&token=${token}`\n                 );\n \n                 ws.onopen = () => {\n@@ -160,7 +160,17 @@\n \n                 ws.onmessage = (event) => {\n                     const data = JSON.parse(event.data);\n-                    onTranscript(data);\n+                    // v3 messages use `type`; map them to the existing RealtimeTranscript shape\n+                    if (data.type === 'Begin') {\n+                        onTranscript({ message_type: 'SessionBegins' });\n+                    } else if (data.type === 'Turn') {\n+                        onTranscript({\n+                            message_type: data.end_of_turn ? 'FinalTranscript' : 'PartialTranscript',\n+                            text: data.transcript,\n+                        });\n+                    } else if (data.type === 'Termination') {\n+                        onTranscript({ message_type: 'SessionTerminated' });\n+                    }\n                 };\n \n                 ws.onerror = (error) => {"
+ }
+}

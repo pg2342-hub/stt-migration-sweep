@@ -1,0 +1,35 @@
+{
+ "repo": "Sixzero/EasyContext.jl",
+ "path": "src/input/assemblyai_stt.py",
+ "findings": [
+  {
+   "rule": "py-realtime-class",
+   "severity": "fails now",
+   "line": 31,
+   "code": "transcriber = aai.RealtimeTranscriber("
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "py-realtime-class",
+   "fixed": true,
+   "what_changed": "Replaced aai.RealtimeTranscriber (v2, removed from SDK 1.x) with the v3 StreamingClient: handlers registered via .on() and now take (client, event), Begin uses event.id, Turn events use transcript/end_of_turn instead of partial/final classes, connect passes StreamingParameters with speech_model assemblyai-stt-3-7-realtime, and close() became disconnect(terminate=True)."
+  }
+ ],
+ "developer_note": "This script fails today: aai.RealtimeTranscriber no longer exists in assemblyai SDK 1.x and the v2 realtime endpoint it called is inactive. The patch moves it to the v3 StreamingClient on assemblyai-stt-3-7-realtime at 16 kHz; partials are now Turn events with end_of_turn=False (no enable_partials flag), and finals are Turns with end_of_turn=True. The finally block sends Terminate so sessions are not left open and billed for up to 3 hours. Make sure you have assemblyai>=1.10 installed, and keep the microphone at 16000 Hz to match sample_rate.",
+ "needs_developer_decision": "I chose assemblyai-stt-3-7-realtime ($0.30/hr) for dictation-style input; if this feeds a live voice agent, switch to assemblyai-stt-3-7-realtime-agent ($0.45/hr).",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "py-realtime-class"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 37,
+  "diff": "--- a/src/input/assemblyai_stt.py\n+++ b/src/input/assemblyai_stt.py\n@@ -1,4 +1,5 @@\n import assemblyai as aai\n+from assemblyai.streaming.v3 import StreamingClient, StreamingClientOptions, StreamingParameters, StreamingEvents, BeginEvent, TurnEvent, TerminationEvent, RealTimeError\n import os\n \n # Get API key from environment\n@@ -8,48 +9,44 @@\n \n aai.settings.api_key = api_key\n \n-def on_open(session_opened: aai.RealtimeSessionOpened):\n-    print(\"\\nSession ID:\", session_opened.session_id)\n+def on_open(client, session_opened: BeginEvent):\n+    print(\"\\nSession ID:\", session_opened.id)\n \n-def on_data(transcript: aai.RealtimeTranscript):\n-    if not transcript.text:\n+def on_data(client, transcript: TurnEvent):\n+    if not transcript.transcript:\n         return\n \n-    if isinstance(transcript, aai.RealtimeFinalTranscript):\n-        print(f\"\\r\\033[K\\033[92m\u2713 {transcript.text}\\033[0m\\n\")  # Final in green + newline\n+    if transcript.end_of_turn:\n+        print(f\"\\r\\033[K\\033[92m\u2713 {transcript.transcript}\\033[0m\\n\")  # Final in green + newline\n     else:\n         # Partial in gray, overwriting the line\n-        print(f\"\\r\\033[K\\033[90m\u22ef {transcript.text}...\\033[0m\", end=\"\", flush=True)\n+        print(f\"\\r\\033[K\\033[90m\u22ef {transcript.transcript}...\\033[0m\", end=\"\", flush=True)\n \n-def on_error(error: aai.RealtimeError):\n+def on_error(client, error: RealTimeError):\n     print(\"\\033[91mError:\", error, \"\\033[0m\")\n \n-def on_close():\n+def on_close(client, event: TerminationEvent):\n     print(\"Closing Session\")\n \n def stream_mic():\n-    transcriber = aai.RealtimeTranscriber(\n-        sample_rate=16000,\n-        on_data=on_data,\n-        on_error=on_error,\n-        on_open=on_open,\n-        on_close=on_close,\n-        # Important: We want both partial and final transcripts\n-        enable_partials=True\n-    )\n+    transcriber = StreamingClient(StreamingClientOptions(api_key=api_key))\n+    transcriber.on(StreamingEvents.Begin, on_open)\n+    transcriber.on(StreamingEvents.Turn, on_data)\n+    transcriber.on(StreamingEvents.Termination, on_close)\n+    transcriber.on(StreamingEvents.Error, on_error)\n \n     print(\"Starting audio stream. Speak into your microphone. Press Ctrl+C to stop.\")\n     print(\"Gray text: partial transcripts (drafts)\")\n     print(\"Green text: final transcripts\\n\")\n     \n     try:\n-        transcriber.connect()\n+        transcriber.connect(StreamingParameters(sample_rate=16000, speech_model=\"assemblyai-stt-3-7-realtime\"))\n         microphone_stream = aai.extras.MicrophoneStream(sample_rate=16000)\n         transcriber.stream(microphone_stream)\n     except KeyboardInterrupt:\n         print(\"\\nStopping...\")\n     finally:\n-        transcriber.close()\n+        transcriber.disconnect(terminate=True)\n \n if __name__ == \"__main__\":\n     stream_mic()"
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "repo": "smallest-inc/waves-examples",
+ "path": "lightning/vocode_example/vocode/streaming/transcriber/assembly_ai_transcriber.py",
+ "findings": [
+  {
+   "rule": "v2-streaming-url",
+   "severity": "fails now",
+   "line": 22,
+   "code": "ASSEMBLY_AI_URL = \"wss://api.assemblyai.com/v2/realtime/ws\""
+  },
+  {
+   "rule": "word-boost",
+   "severity": "changes behavior",
+   "line": 87,
+   "code": "if self.transcriber_config.word_boost:"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "v2-streaming-url",
+   "fixed": true,
+   "what_changed": "Switched to wss://streaming.assemblyai.com/v3/ws with sample_rate and speech_model query params, send raw binary audio instead of base64 JSON, send {\"type\": \"Terminate\"}, stopped sending the v2 end_utterance_silence_threshold message, and read 'Turn' messages (transcript, end_of_turn) instead of PartialTranscript/FinalTranscript."
+  },
+  {
+   "rule": "word-boost",
+   "fixed": true,
+   "what_changed": "word_boost terms are now sent as the keyterms_prompt query param (JSON list, capped at the 100-phrase streaming limit)."
+  }
+ ],
+ "developer_note": "The v2 realtime endpoint this transcriber used is inactive, so connections currently fail; the patch moves it to the v3 endpoint with the assemblyai-stt-3-7-realtime-agent model, raw binary audio frames, the new Terminate message and Turn/end_of_turn parsing, and sends word_boost terms as keyterms_prompt. Keep buffer_size_seconds around 0.05 (50 ms chunks) and make sure sampling_rate matches the actual PCM you send after the mu-law conversion. The old end_utterance_silence_threshold setting (including the endpointing_config mapping) is no longer applied, and Turn messages have no top-level confidence, so Transcription.confidence is now fixed at 1.0.",
+ "needs_developer_decision": "Confirm the speech model: assemblyai-stt-3-7-realtime-agent ($0.45/hr, voice agents) is set; switch ASSEMBLY_AI_SPEECH_MODEL to assemblyai-stt-3-7-realtime ($0.30/hr) if this isn't used for live agents. Decide whether to map end_utterance_silence_threshold_milliseconds to max_turn_silence (documented for the agent model) and whether anything downstream depends on a real confidence value.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "v2-streaming-url"
+  ],
+  "rules_left": [
+   "word-boost"
+  ],
+  "new_rules": [],
+  "claims_match_checks": false,
+  "changed_lines": 32,
+  "diff": "--- a/lightning/vocode_example/vocode/streaming/transcriber/assembly_ai_transcriber.py\n+++ b/lightning/vocode_example/vocode/streaming/transcriber/assembly_ai_transcriber.py\n@@ -19,7 +19,9 @@\n from vocode.streaming.models.websocket import AudioMessage\n from vocode.streaming.transcriber.base_transcriber import BaseAsyncTranscriber\n \n-ASSEMBLY_AI_URL = \"wss://api.assemblyai.com/v2/realtime/ws\"\n+ASSEMBLY_AI_URL = \"wss://streaming.assemblyai.com/v3/ws\"\n+# Voice-agent model ($0.45/hr); use \"assemblyai-stt-3-7-realtime\" ($0.30/hr) for captions/notetaking.\n+ASSEMBLY_AI_SPEECH_MODEL = \"assemblyai-stt-3-7-realtime-agent\"\n \n \n class AssemblyAITranscriber(BaseAsyncTranscriber[AssemblyAITranscriberConfig]):\n@@ -45,7 +47,7 @@\n             self.transcriber_config.end_utterance_silence_threshold_milliseconds = int(\n                 self.transcriber_config.endpointing_config.time_cutoff_seconds * 1000\n             )\n-        self.terminate_msg = json.dumps({\"terminate_session\": True})\n+        self.terminate_msg = json.dumps({\"type\": \"Terminate\"})\n         self.end_utterance_silence_threshold_msg = (\n             None\n             if self.transcriber_config.end_utterance_silence_threshold_milliseconds is None\n@@ -83,9 +85,15 @@\n         await super().terminate()\n \n     def get_assembly_ai_url(self):\n-        url_params = {\"sample_rate\": self.transcriber_config.sampling_rate}\n+        url_params = {\n+            \"sample_rate\": self.transcriber_config.sampling_rate,\n+            \"speech_model\": ASSEMBLY_AI_SPEECH_MODEL,\n+        }\n         if self.transcriber_config.word_boost:\n-            url_params.update({\"word_boost\": json.dumps(self.transcriber_config.word_boost)})\n+            # keyterms_prompt replaces word_boost (max 100 phrases on streaming)\n+            url_params.update(\n+                {\"keyterms_prompt\": json.dumps(list(self.transcriber_config.word_boost)[:100])}\n+            )\n         return ASSEMBLY_AI_URL + f\"?{urlencode(url_params)}\"\n \n     async def process(self):\n@@ -100,8 +108,8 @@\n         ) as ws:\n             await asyncio.sleep(0.1)\n \n-            if self.end_utterance_silence_threshold_msg:\n-                await ws.send(self.end_utterance_silence_threshold_msg)\n+            # v3 has no end_utterance_silence_threshold message; the v2 config message\n+            # is no longer sent. Turn silence is tuned via min_turn_silence/max_turn_silence.\n \n             async def sender(ws):  # sends audio to websocket\n                 while not self._ended:\n@@ -114,7 +122,7 @@\n                     self.audio_cursor += len(data) / (\n                         self.transcriber_config.sampling_rate * num_channels * sample_width\n                     )\n-                    await ws.send(json.dumps({\"audio_data\": AudioMessage.from_bytes(data).data}))\n+                    await ws.send(bytes(data))\n                 await ws.send(self.terminate_msg)\n                 logger.debug(\"Terminating AssemblyAI transcriber sender\")\n \n@@ -130,13 +138,15 @@\n                         break\n \n                     data = json.loads(result_str)\n-                    is_final = \"message_type\" in data and data[\"message_type\"] == \"FinalTranscript\"\n+                    if data.get(\"type\") != \"Turn\":\n+                        continue\n+                    is_final = bool(data.get(\"end_of_turn\"))\n \n-                    if \"text\" in data and data[\"text\"]:\n+                    if data.get(\"transcript\"):\n                         self.produce_nonblocking(\n                             Transcription(\n-                                message=data[\"text\"],\n-                                confidence=data[\"confidence\"],\n+                                message=data[\"transcript\"],\n+                                confidence=1.0,\n                                 is_final=is_final,\n                             )\n                         )"
+ }
+}

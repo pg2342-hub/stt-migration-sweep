@@ -1,0 +1,35 @@
+{
+ "repo": "Automaxia/aurencare",
+ "path": "src/server/lib/assemblyai.ts",
+ "findings": [
+  {
+   "rule": "deprecated-async-model",
+   "severity": "changes behavior",
+   "line": 33,
+   "code": "speech_model: 'best' as any,"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "deprecated-async-model",
+   "fixed": true,
+   "what_changed": "Replaced the deprecated speech_model: 'best' with speech_models: ['assemblyai-stt-3-7', 'universal-2'] in transcreverChunk."
+  }
+ ],
+ "developer_note": "The 'best' model is deprecated, and AssemblyAI now routes those requests to a replacement, so accuracy, language coverage and price can change without notice. This patch pins speech_models to ['assemblyai-stt-3-7', 'universal-2'] explicitly. STT-3.7 handles the languages it covers, which should include Portuguese, and Universal-2 handles the rest. Re-run a few 'pt' chunks to confirm transcript quality and cost look as expected.",
+ "needs_developer_decision": "",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "deprecated-async-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/src/server/lib/assemblyai.ts\n+++ b/src/server/lib/assemblyai.ts\n@@ -30,7 +30,7 @@\n     const t = await c.transcripts.transcribe({\n       audio,\n       language_code: languageCode as any,\n-      speech_model: 'best' as any,\n+      speech_models: ['assemblyai-stt-3-7', 'universal-2'] as any,\n     } as any)\n     if (t.status === 'error') {\n       log.err('assemblyai', t.error ?? 'erro desconhecido')"
+ }
+}

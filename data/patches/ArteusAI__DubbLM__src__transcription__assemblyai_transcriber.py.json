@@ -1,0 +1,35 @@
+{
+ "repo": "ArteusAI/DubbLM",
+ "path": "src/transcription/assemblyai_transcriber.py",
+ "findings": [
+  {
+   "rule": "word-boost",
+   "severity": "changes behavior",
+   "line": 261,
+   "code": "'word_boost': None,  # Can be configured if needed"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "word-boost",
+   "fixed": true,
+   "what_changed": "Replaced the Universal-2-only 'word_boost' and 'boost_param' config entries with 'keyterms_prompt' (still None by default), so the request is no longer at risk of being routed to Universal-2."
+  }
+ ],
+ "developer_note": "word_boost and boost_param only work on Universal-2, and requests that include them can be routed away from STT-3.7. This patch swaps them for keyterms_prompt, left at None as before. To boost vocabulary, pass a list of phrases (up to 1,000 on STT-3.7, 200 on Universal-2); keyterms_prompt cannot be combined with prompt. Separately, this file still passes the deprecated singular speech_model with a default of \"best\", and \"best\" is now routed to its replacement, so plan a move to speech_models=[\"assemblyai-stt-3-7\", \"universal-2\"].",
+ "needs_developer_decision": "Decide whether to switch the speech_model=\"best\" default and SpeechModel lookup to speech_models=[\"assemblyai-stt-3-7\", \"universal-2\"]. This also changes the cache key suffix and the model name reported to cost_tracker.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "word-boost"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 3,
+  "diff": "--- a/src/transcription/assemblyai_transcriber.py\n+++ b/src/transcription/assemblyai_transcriber.py\n@@ -258,8 +258,7 @@\n                 'speech_model': getattr(self.aai.SpeechModel, self.speech_model),\n                 'speaker_labels': True,  # Enable speaker diarization\n                 'language_code': language_code,\n-                'word_boost': None,  # Can be configured if needed\n-                'boost_param': \"default\"  # Can be configured if needed\n+                'keyterms_prompt': None,  # Can be configured if needed (list of phrases)\n             }\n             \n             # Add speakers_expected if specified"
+ }
+}

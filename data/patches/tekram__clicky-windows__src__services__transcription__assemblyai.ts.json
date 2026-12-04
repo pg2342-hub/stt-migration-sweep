@@ -1,0 +1,35 @@
+{
+ "repo": "tekram/clicky-windows",
+ "path": "src/services/transcription/assemblyai.ts",
+ "findings": [
+  {
+   "rule": "v2-streaming-url",
+   "severity": "fails now",
+   "line": 41,
+   "code": "`wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000&token=${token}`"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "v2-streaming-url",
+   "fixed": true,
+   "what_changed": "Replaced the v2 token fetch and v2 realtime URL with wss://streaming.assemblyai.com/v3/ws (sample_rate=16000, speech_model=assemblyai-stt-3-7-realtime) authenticated by the Authorization header; message handling now reads 'Turn' messages (end_of_turn true = final, otherwise partial); audio is sent as raw binary frames instead of base64 JSON; stop sends {\"type\":\"Terminate\"}."
+  }
+ ],
+ "developer_note": "The v2 realtime endpoint is inactive, so this provider currently fails to connect; the patch moves it to the v3 streaming endpoint with the assemblyai-stt-3-7-realtime model, maps PartialTranscript/FinalTranscript to v3 'Turn' messages via end_of_turn, sends raw PCM bytes, and terminates with {\"type\":\"Terminate\"}. The v2 temporary-token call was removed and the API key is now sent as a header, which is fine in the Electron main process but must not ship to a renderer. Confirm your mic chunks are 16 kHz 16-bit mono PCM (about 50 ms / 800 samples per chunk is recommended).",
+ "needs_developer_decision": "stop() still closes the socket right after sending Terminate (as before), so a final Turn arriving after Terminate may be dropped; consider waiting for the 'Termination' message before closing. If this is used as a voice-agent front end rather than dictation, you may prefer speech_model=assemblyai-stt-3-7-realtime-agent ($0.45/hr vs $0.30/hr).",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "v2-streaming-url"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 44,
+  "diff": "--- a/src/services/transcription/assemblyai.ts\n+++ b/src/services/transcription/assemblyai.ts\n@@ -17,41 +17,26 @@\n   }\n \n   async start(): Promise<void> {\n-    // Get temporary auth token\n-    const tokenResponse = await fetch(\n-      \"https://api.assemblyai.com/v2/realtime/token\",\n-      {\n-        method: \"POST\",\n-        headers: {\n-          Authorization: this.apiKey,\n-          \"Content-Type\": \"application/json\",\n-        },\n-        body: JSON.stringify({ expires_in: 480 }),\n-      }\n-    );\n-\n-    if (!tokenResponse.ok) {\n-      throw new Error(`AssemblyAI token error: ${tokenResponse.status}`);\n-    }\n-\n-    const { token } = (await tokenResponse.json()) as { token: string };\n-\n     // Connect WebSocket\n     this.ws = new WebSocket(\n-      `wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000&token=${token}`\n+      \"wss://streaming.assemblyai.com/v3/ws?sample_rate=16000&speech_model=assemblyai-stt-3-7-realtime\",\n+      { headers: { Authorization: this.apiKey } }\n     );\n \n     this.ws.on(\"message\", (data: WebSocket.Data) => {\n       const msg = JSON.parse(data.toString()) as {\n-        message_type: string;\n-        text: string;\n+        type: string;\n+        transcript: string;\n+        end_of_turn: boolean;\n       };\n \n-      if (msg.message_type === \"PartialTranscript\" && msg.text) {\n-        this.partialCallback?.(msg.text);\n-      } else if (msg.message_type === \"FinalTranscript\" && msg.text) {\n-        this.finalTranscript += \" \" + msg.text;\n-        this.finalCallback?.(msg.text);\n+      if (msg.type === \"Turn\" && msg.transcript) {\n+        if (msg.end_of_turn) {\n+          this.finalTranscript += \" \" + msg.transcript;\n+          this.finalCallback?.(msg.transcript);\n+        } else {\n+          this.partialCallback?.(msg.transcript);\n+        }\n       }\n     });\n \n@@ -63,14 +48,13 @@\n \n   sendAudio(chunk: Buffer): void {\n     if (this.ws?.readyState === WebSocket.OPEN) {\n-      const base64 = chunk.toString(\"base64\");\n-      this.ws.send(JSON.stringify({ audio_data: base64 }));\n+      this.ws.send(chunk);\n     }\n   }\n \n   async stop(): Promise<string> {\n     if (this.ws) {\n-      this.ws.send(JSON.stringify({ terminate_session: true }));\n+      this.ws.send(JSON.stringify({ type: \"Terminate\" }));\n       this.ws.close();\n       this.ws = null;\n     }"
+ }
+}

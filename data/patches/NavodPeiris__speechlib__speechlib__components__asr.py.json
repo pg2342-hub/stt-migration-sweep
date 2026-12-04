@@ -1,0 +1,35 @@
+{
+ "repo": "NavodPeiris/speechlib",
+ "path": "speechlib/components/asr.py",
+ "findings": [
+  {
+   "rule": "deprecated-async-model",
+   "severity": "changes behavior",
+   "line": 216,
+   "code": "self.speech_model = speech_model or aai.SpeechModel.nano"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "deprecated-async-model",
+   "fixed": true,
+   "what_changed": "Removed the deprecated aai.SpeechModel.nano default. The config now sends speech_models=['assemblyai-stt-3-7', 'universal-2'] when no model is given, and wraps an explicitly passed model in speech_models instead of using the deprecated singular speech_model."
+  }
+ ],
+ "developer_note": "AssemblyAIASR defaulted to the deprecated nano model, so AssemblyAI is already routing those requests to a replacement model, which can change accuracy, language coverage and price. With this patch, the default request sets speech_models=['assemblyai-stt-3-7', 'universal-2'] explicitly. STT-3.7 handles its 32 languages and Universal-2 covers the rest, including the language_detection path. Callers that pass speech_model themselves still get only that model, now sent as a one-item speech_models list.",
+ "needs_developer_decision": "Decide whether callers who explicitly pass a deprecated model (e.g. aai.SpeechModel.nano or best) should be rejected or remapped. The patch sends their choice unchanged, and AssemblyAI will reroute it.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "deprecated-async-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 8,
+  "diff": "--- a/speechlib/components/asr.py\n+++ b/speechlib/components/asr.py\n@@ -208,16 +208,18 @@\n     api_key : str\n         AssemblyAI API key.\n     speech_model : aai.SpeechModel\n-        Model variant to use (default ``aai.SpeechModel.nano``).\n+        Model variant to use (default ``[\"assemblyai-stt-3-7\", \"universal-2\"]``).\n     \"\"\"\n \n     def __init__(self, api_key: str, speech_model=None):\n         self.api_key = api_key\n-        self.speech_model = speech_model or aai.SpeechModel.nano\n+        self.speech_model = speech_model\n \n     def transcribe(self, audio: str | BinaryIO, language: str | None) -> str:\n         aai.settings.api_key = self.api_key\n-        config_kwargs: dict = {\"speech_model\": self.speech_model}\n+        config_kwargs: dict = {\n+            \"speech_models\": [self.speech_model] if self.speech_model else [\"assemblyai-stt-3-7\", \"universal-2\"]\n+        }\n         if language:\n             config_kwargs[\"language_code\"] = language\n         else:"
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "repo": "jagilley/kunstwerk",
+ "path": "transcribe_ass.py",
+ "findings": [
+  {
+   "rule": "deprecated-async-model",
+   "severity": "changes behavior",
+   "line": 23,
+   "code": "speech_model=aai.SpeechModel.best,"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "deprecated-async-model",
+   "fixed": true,
+   "what_changed": "Replaced speech_model=aai.SpeechModel.best with speech_models=[\"assemblyai-stt-3-7\", \"universal-2\"] in the TranscriptionConfig."
+  }
+ ],
+ "developer_note": "The `best` model is deprecated, and AssemblyAI is already routing requests for it to a replacement model, so accuracy and price may have shifted without notice. The patch sets speech_models to [\"assemblyai-stt-3-7\", \"universal-2\"] explicitly and keeps language_code=\"de\". Compare word timings and confidences on one or two opera tracks against your existing JSON output, since sung vocals may transcribe differently on the new model.",
+ "needs_developer_decision": "",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "deprecated-async-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/transcribe_ass.py\n+++ b/transcribe_ass.py\n@@ -20,7 +20,7 @@\n load_dotenv()\n \n config = aai.TranscriptionConfig(\n-    speech_model=aai.SpeechModel.best,\n+    speech_models=[\"assemblyai-stt-3-7\", \"universal-2\"],\n     language_code=language,\n )\n aai.settings.api_key = os.getenv(\"ASSEMBLYAI_API_KEY\")"
+ }
+}

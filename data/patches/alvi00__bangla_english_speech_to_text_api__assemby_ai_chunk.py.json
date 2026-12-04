@@ -1,0 +1,35 @@
+{
+ "repo": "alvi00/bangla_english_speech_to_text_api",
+ "path": "assemby_ai_chunk.py",
+ "findings": [
+  {
+   "rule": "deprecated-async-model",
+   "severity": "changes behavior",
+   "line": 68,
+   "code": "speech_model=aai.SpeechModel.nano  # Use nano model for Bangla support"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "deprecated-async-model",
+   "fixed": true,
+   "what_changed": "Replaced the deprecated speech_model=aai.SpeechModel.nano with speech_models=[\"assemblyai-stt-3-7\", \"universal-2\"] in transcribe_wav's TranscriptionConfig; language_code=\"bn\" is unchanged."
+  }
+ ],
+ "developer_note": "The nano model is deprecated, and AssemblyAI already routes nano requests to a replacement, so accuracy and price for these chunks can change without warning. This patch sets the model list explicitly to STT-3.7 with Universal-2 as the fallback for languages STT-3.7 does not cover. It also keeps language_code=\"bn\". Run a few Bangla chunks and confirm which model handled them and that the output quality and per-hour cost are acceptable. The function docstring still mentions nano; update it if you like.",
+ "needs_developer_decision": "",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "deprecated-async-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/assemby_ai_chunk.py\n+++ b/assemby_ai_chunk.py\n@@ -65,7 +65,7 @@\n         transcriber = aai.Transcriber()\n         config = aai.TranscriptionConfig(\n             language_code=\"bn\",  # Bangla\n-            speech_model=aai.SpeechModel.nano  # Use nano model for Bangla support\n+            speech_models=[\"assemblyai-stt-3-7\", \"universal-2\"]  # STT-3.7 first, Universal-2 for languages it does not cover\n         )\n         transcription = transcriber.transcribe(filename, config)\n         if transcription.error:"
+ }
+}

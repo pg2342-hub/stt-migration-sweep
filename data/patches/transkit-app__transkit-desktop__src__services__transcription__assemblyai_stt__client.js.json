@@ -1,0 +1,35 @@
+{
+ "repo": "transkit-app/transkit-desktop",
+ "path": "src/services/transcription/assemblyai_stt/client.js",
+ "findings": [
+  {
+   "rule": "v2-streaming-url",
+   "severity": "fails now",
+   "line": 17,
+   "code": "const ASSEMBLYAI_WS_BASE = 'wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000';"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "v2-streaming-url",
+   "fixed": true,
+   "what_changed": "WebSocket now targets wss://streaming.assemblyai.com/v3/ws with sample_rate=16000 and speech_model=assemblyai-stt-3-7-realtime; handler reads 'Turn' (transcript, end_of_turn), 'Begin' (id) and 'Termination'; audio is sent as raw binary frames instead of base64 JSON; session end sends {type: 'Terminate'}."
+  }
+ ],
+ "developer_note": "The v2 realtime endpoint is inactive, so this client cannot connect today. The patch moves it to the v3 endpoint with the assemblyai-stt-3-7-realtime model, maps Turn messages (end_of_turn false = provisional, true = final), sends raw 16 kHz 16-bit mono PCM as binary frames (about 50 ms / 1600 bytes per chunk is recommended), and ends sessions with {type: 'Terminate'} so they are not billed for the 3-hour auto-close. The temporary-token fetch still calls the v2 /v2/realtime/token URL, which the migration notes do not cover for v3, so check that auth actually succeeds before shipping.",
+ "needs_developer_decision": "Browser/Tauri WebSockets cannot set the Authorization header, so you need a v3-compatible temporary token: confirm the v3 token endpoint and parameters in AssemblyAI's current streaming auth docs and update ASSEMBLYAI_TOKEN_URL and the token request in connect() and _tryReconnect() accordingly (the v2 token likely will not be accepted by the v3 socket).",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "v2-streaming-url"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 31,
+  "diff": "--- a/src/services/transcription/assemblyai_stt/client.js\n+++ b/src/services/transcription/assemblyai_stt/client.js\n@@ -1,6 +1,6 @@\n /**\n  * AssemblyAI Real-time WebSocket Client\n- * Connects to wss://api.assemblyai.com/v2/realtime/ws\n+ * Connects to wss://streaming.assemblyai.com/v3/ws\n  *\n  * Features:\n  * - Temporary token auth (fetched via Tauri HTTP before WS connect)\n@@ -14,7 +14,7 @@\n import { fetch, Body } from '@tauri-apps/api/http';\n \n const ASSEMBLYAI_TOKEN_URL = 'https://api.assemblyai.com/v2/realtime/token';\n-const ASSEMBLYAI_WS_BASE = 'wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000';\n+const ASSEMBLYAI_WS_BASE = 'wss://streaming.assemblyai.com/v3/ws?sample_rate=16000&speech_model=assemblyai-stt-3-7-realtime';\n \n const MAX_RECONNECT = 3;\n const RECONNECT_DELAY_MS = 2000;\n@@ -121,21 +121,21 @@\n     }\n \n     _handleResponse(data) {\n-        const type = data.message_type;\n-        const text = (data.text ?? '').trim();\n-\n-        if (type === 'PartialTranscript') {\n+        const type = data.type;\n+        const text = (data.transcript ?? '').trim();\n+\n+        if (type === 'Turn' && !data.end_of_turn) {\n             if (text) this.onProvisional?.(text);\n-        } else if (type === 'FinalTranscript') {\n+        } else if (type === 'Turn' && data.end_of_turn) {\n             if (text) {\n                 this.onOriginal?.(text, null);\n                 // No built-in translation \u2014 emit transcript as the \"translation\" output\n                 this.onTranslation?.(text);\n                 this.onProvisional?.('');\n             }\n-        } else if (type === 'SessionBegins') {\n-            console.log('[AssemblyAI] Session started, session_id:', data.session_id);\n-        } else if (type === 'SessionTerminated') {\n+        } else if (type === 'Begin') {\n+            console.log('[AssemblyAI] Session started, session_id:', data.id);\n+        } else if (type === 'Termination') {\n             console.log('[AssemblyAI] Session terminated');\n         } else if (data.error) {\n             console.error('[AssemblyAI] API error:', data.error);\n@@ -146,16 +146,13 @@\n \n     /**\n      * Send raw PCM audio data (16-bit, 16000 Hz, mono)\n-     * AssemblyAI expects base64-encoded audio in a JSON message\n+     * AssemblyAI v3 expects raw binary audio frames\n      */\n     sendAudio(pcmData) {\n         if (this.ws?.readyState !== WebSocket.OPEN) return;\n \n         const bytes = new Uint8Array(pcmData);\n-        let binary = '';\n-        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);\n-        const b64 = btoa(binary);\n-        this.ws.send(JSON.stringify({ audio_data: b64 }));\n+        this.ws.send(bytes);\n     }\n \n     disconnect() {\n@@ -164,7 +161,7 @@\n             try {\n                 // Send terminate session message before closing\n                 if (this.ws.readyState === WebSocket.OPEN) {\n-                    this.ws.send(JSON.stringify({ terminate_session: true }));\n+                    this.ws.send(JSON.stringify({ type: 'Terminate' }));\n                 }\n                 this.ws.close(1000, 'User disconnected');\n             } catch (_) {}\n@@ -177,7 +174,7 @@\n     finalize() {\n         if (this.ws?.readyState !== WebSocket.OPEN) return;\n         try {\n-            this.ws.send(JSON.stringify({ terminate_session: true }));\n+            this.ws.send(JSON.stringify({ type: 'Terminate' }));\n         } catch (err) {\n             console.warn('[AssemblyAI] finalize failed:', err);\n         }"
+ }
+}

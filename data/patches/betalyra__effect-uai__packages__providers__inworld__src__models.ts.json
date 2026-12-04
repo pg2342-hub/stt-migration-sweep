@@ -1,0 +1,35 @@
+{
+ "repo": "betalyra/effect-uai",
+ "path": "packages/providers/inworld/src/models.ts",
+ "findings": [
+  {
+   "rule": "retiring-streaming-model",
+   "severity": "stops working Feb 1, 2027",
+   "line": 40,
+   "code": "| \"assemblyai/universal-streaming-english\""
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "retiring-streaming-model",
+   "fixed": false,
+   "what_changed": "Added a comment marking the AssemblyAI universal-streaming entries as retiring Feb 1, 2027 and naming the replacement. The literals stay because these are Inworld proxy IDs, and the migration notes do not give Inworld's ID for the replacement."
+  }
+ ],
+ "developer_note": "AssemblyAI retires universal-streaming-english and universal-streaming-multilingual on February 1, 2027. After that date, anything that selects `assemblyai/universal-streaming-*` through Inworld will stop working. The replacement models are `assemblyai-stt-3-7-realtime` (transcription and captions) and `assemblyai-stt-3-7-realtime-agent` (voice agents). Your union already accepts any string, so this patch only adds a comment and does not invent an Inworld model ID.",
+ "needs_developer_decision": "Check Inworld's docs for the exact router ID they use for AssemblyAI STT-3.7 realtime (for example `assemblyai/assemblyai-stt-3-7-realtime`). Then add it to `InworldSttModel` and decide whether to drop the retiring literals and `assemblyai/u3-rt-pro`.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [],
+  "rules_left": [
+   "retiring-streaming-model"
+  ],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/packages/providers/inworld/src/models.ts\n+++ b/packages/providers/inworld/src/models.ts\n@@ -37,6 +37,8 @@\n export type InworldSttModel =\n   | \"inworld/inworld-stt-1\"\n   | \"groq/whisper-large-v3\"\n+  // AssemblyAI retires universal-streaming-english / -multilingual on Feb 1, 2027;\n+  // replacement is assemblyai-stt-3-7-realtime (or -realtime-agent). Confirm Inworld's ID for it.\n   | \"assemblyai/universal-streaming-english\"\n   | \"assemblyai/universal-streaming-multilingual\"\n   | \"assemblyai/u3-rt-pro\""
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "repo": "sonnysangha/ai-podcast-saas-nextjs-16-inngest-clerk-ai-agent-coderabbit",
+ "path": "inngest/steps/transcription/assemblyai.ts",
+ "findings": [
+  {
+   "rule": "top-level-summarization",
+   "severity": "fails now",
+   "line": 75,
+   "code": "auto_chapters: true, // Detect topic changes automatically"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "top-level-summarization",
+   "fixed": true,
+   "what_changed": "Removed auto_chapters: true from the transcribe() request so the job no longer errors. The chapter-handling code is unchanged and now receives an empty array."
+  }
+ ],
+ "developer_note": "Since Oct 20, 2026, AssemblyAI returns an error for any request with auto_chapters, so every transcription in this step currently fails. This patch removes that option so transcription works again. Chapters will now always be an empty array in Convex and in the returned transcript, so check that the UI and the AI generation steps handle zero chapters.",
+ "needs_developer_decision": "Decide whether you still need chapters. Speech Understanding summarization only returns a single summary, not timestamped chapters with headline and gist. To keep chapters, you would need to generate them from the transcript text or utterances with an LLM Gateway call, and you would have to choose the model and prompt.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "top-level-summarization"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 3,
+  "diff": "--- a/inngest/steps/transcription/assemblyai.ts\n+++ b/inngest/steps/transcription/assemblyai.ts\n@@ -72,7 +72,8 @@\n     const transcriptResponse = await assemblyai.transcripts.transcribe({\n       audio: audioUrl, // Public URL - AssemblyAI downloads the file\n       speaker_labels: true, // Always enable speaker diarization (UI-gated for ULTRA)\n-      auto_chapters: true, // Detect topic changes automatically\n+      // auto_chapters removed: AssemblyAI returns an error for it since Oct 20, 2026.\n+      // response.chapters will be empty; rebuild chapters via LLM Gateway if needed.\n       format_text: true, // Add punctuation and capitalization\n     });\n "
+ }
+}

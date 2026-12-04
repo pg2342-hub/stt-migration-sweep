@@ -1,0 +1,35 @@
+{
+ "repo": "Sunona-AI-labs/sunona",
+ "path": "sunona/transcriber/assemblyai_transcriber.py",
+ "findings": [
+  {
+   "rule": "py-realtime-class",
+   "severity": "fails now",
+   "line": 79,
+   "code": "transcriber = aai.RealtimeTranscriber("
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "py-realtime-class",
+   "fixed": true,
+   "what_changed": "Replaced aai.RealtimeTranscriber (removed from SDK 1.x, v2 endpoint inactive) with the v3 StreamingClient on assemblyai-stt-3-7-realtime-agent; Turn events with end_of_turn are pushed to an asyncio queue and yielded, and the session is closed with disconnect(terminate=True)."
+  }
+ ],
+ "developer_note": "transcribe_stream currently fails because aai.RealtimeTranscriber no longer exists in the Python SDK and the v2 realtime endpoint is inactive. The patch moves it to the v3 StreamingClient with the assemblyai-stt-3-7-realtime-agent model, runs the blocking SDK calls in threads, yields only completed turns (end_of_turn), and always sends Terminate so sessions are not billed for the 3-hour auto-close. Check that your audio is 16 kHz PCM (change sample_rate if not) and note that language_code/punctuate/format_text are no longer passed for streaming.",
+ "needs_developer_decision": "Confirm the streaming model: the patch uses assemblyai-stt-3-7-realtime-agent ($0.45/hr, voice agents); switch to assemblyai-stt-3-7-realtime ($0.30/hr) if this is used for captions/notetaking. Also confirm the 16000 Hz sample rate and whether you want partial (non-final) turns yielded as well.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "py-realtime-class"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 46,
+  "diff": "--- a/sunona/transcriber/assemblyai_transcriber.py\n+++ b/sunona/transcriber/assemblyai_transcriber.py\n@@ -14,6 +14,12 @@\n \n try:\n     import assemblyai as aai\n+    from assemblyai.streaming.v3 import (\n+        StreamingClient,\n+        StreamingClientOptions,\n+        StreamingParameters,\n+        StreamingEvents,\n+    )\n     ASSEMBLYAI_AVAILABLE = True\n except ImportError:\n     ASSEMBLYAI_AVAILABLE = False\n@@ -69,31 +75,39 @@\n         audio_iterator: AsyncIterator[bytes],\n     ) -> AsyncIterator[str]:\n         \"\"\"Stream transcribe audio chunks.\"\"\"\n-        # AssemblyAI real-time transcription\n-        config = aai.TranscriptionConfig(\n-            language_code=self.language,\n-            punctuate=self.punctuate,\n-            format_text=self.format_text,\n+        # AssemblyAI real-time transcription (v3 streaming)\n+        loop = asyncio.get_running_loop()\n+        results: asyncio.Queue = asyncio.Queue()\n+        \n+        def on_turn(client, event):\n+            if event.end_of_turn and event.transcript:\n+                loop.call_soon_threadsafe(results.put_nowait, event.transcript)\n+        \n+        transcriber = StreamingClient(StreamingClientOptions(api_key=self.api_key))\n+        transcriber.on(StreamingEvents.Turn, on_turn)\n+        transcriber.on(\n+            StreamingEvents.Error,\n+            lambda client, e: logger.error(f\"AssemblyAI error: {e}\"),\n         )\n         \n-        transcriber = aai.RealtimeTranscriber(\n-            config=config,\n-            on_error=lambda e: logger.error(f\"AssemblyAI error: {e}\"),\n+        # sample_rate must match the incoming audio (16 kHz PCM assumed)\n+        await asyncio.to_thread(\n+            transcriber.connect,\n+            StreamingParameters(\n+                sample_rate=16000,\n+                speech_model=\"assemblyai-stt-3-7-realtime-agent\",\n+            ),\n         )\n-        \n-        await transcriber.connect()\n         \n         try:\n             async for chunk in audio_iterator:\n-                await transcriber.stream(chunk)\n+                await asyncio.to_thread(transcriber.stream, [chunk])\n                 \n                 # Get any available transcripts\n-                while transcriber.has_results():\n-                    result = transcriber.get_result()\n-                    if result.text:\n-                        yield result.text\n+                while not results.empty():\n+                    yield results.get_nowait()\n         finally:\n-            await transcriber.close()\n+            await asyncio.to_thread(transcriber.disconnect, terminate=True)\n     \n     async def transcribe_file(self, file_path: str) -> str:\n         \"\"\"Transcribe an audio file.\"\"\""
+ }
+}

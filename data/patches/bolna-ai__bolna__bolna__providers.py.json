@@ -1,0 +1,35 @@
+{
+ "repo": "bolna-ai/bolna",
+ "path": "bolna/providers.py",
+ "findings": [
+  {
+   "rule": "py-realtime-class",
+   "severity": "fails now",
+   "line": 34,
+   "code": "RealtimeTranscriber,"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "py-realtime-class",
+   "fixed": false,
+   "what_changed": "No change. `RealtimeTranscriber` on line 34 is Bolna's own class, imported from `.transcriber` and registered for TranscriberProvider.BOLNA. It is not the AssemblyAI SDK's `aai.RealtimeTranscriber`, so the check flagged it by name only."
+  }
+ ],
+ "developer_note": "Nothing in providers.py needs to change. `RealtimeTranscriber` here is your own Bolna transcriber class, not the removed AssemblyAI SDK class, so renaming it would only break your provider map. The code that can actually break is inside `AssemblyAITranscriber` in `bolna/transcriber`. If it connects to wss://api.assemblyai.com/v2/realtime/ws or uses `aai.RealtimeTranscriber`, it is already failing and needs to move to wss://streaming.assemblyai.com/v3/ws with speech_model `assemblyai-stt-3-7-realtime-agent` and `Turn`/`Termination` message handling. Also confirm the sample_rate it sends matches your telephony audio (often 8000 Hz).",
+ "needs_developer_decision": "Check whether `bolna/transcriber`'s `AssemblyAITranscriber` still uses the v2 realtime endpoint or the old SDK class; that file needs its own migration pass.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [],
+  "rules_left": [
+   "py-realtime-class"
+  ],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 0,
+  "diff": ""
+ }
+}

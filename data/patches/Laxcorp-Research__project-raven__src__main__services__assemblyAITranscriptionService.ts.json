@@ -1,0 +1,35 @@
+{
+ "repo": "Laxcorp-Research/project-raven",
+ "path": "src/main/services/assemblyAITranscriptionService.ts",
+ "findings": [
+  {
+   "rule": "js-realtime-class",
+   "severity": "fails now",
+   "line": 133,
+   "code": "state.transcriber = new RealtimeTranscriber({"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "js-realtime-class",
+   "fixed": true,
+   "what_changed": "Replaced new RealtimeTranscriber({token,...}) (v2 URL, inactive) with new AssemblyAI({ apiKey }).streaming.transcriber({ sampleRate, speechModel: 'assemblyai-stt-3-7-realtime', encoding }), swapped the 'transcript' PartialTranscript/FinalTranscript handler for a 'turn' handler using turn.transcript and turn.end_of_turn, dropped endUtteranceSilenceThreshold (no v3 equivalent), and retyped the state field."
+  }
+ ],
+ "developer_note": "The old RealtimeTranscriber connects to the inactive v2 endpoint, so every AssemblyAI session currently fails and falls back to Deepgram. The patch moves both mic and system streams to the v3 streaming transcriber on assemblyai-stt-3-7-realtime, maps 'turn' events to your final/partial handlers, and authenticates with the stored API key inside the main process. Confirm AUDIO_SAMPLE_RATE matches the PCM16 audio you send, and note that the 500 ms endUtteranceSilenceThreshold was removed because v3 has no same-named setting.",
+ "needs_developer_decision": "fetchTranscriptionToken still calls client.realtime.createTemporaryToken (a v2 token); if that endpoint fails, start() will fall back before streaming begins, so decide whether to drop the token flow and refresh timer (v3 sessions run up to 3 hours) or move to a v3 temporary-token method, which these migration notes do not cover.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "js-realtime-class"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 28,
+  "diff": "--- a/src/main/services/assemblyAITranscriptionService.ts\n+++ b/src/main/services/assemblyAITranscriptionService.ts\n@@ -6,7 +6,7 @@\n  */\n \n import { BrowserWindow } from 'electron'\n-import { RealtimeTranscriber } from 'assemblyai'\n+import { AssemblyAI } from 'assemblyai'\n import { createLogger } from '../logger'\n import { getApiKey, getSetting } from '../store'\n import { sessionManager } from './sessionManager'\n@@ -30,7 +30,7 @@\n }\n \n interface TranscriberState {\n-  transcriber: RealtimeTranscriber | null\n+  transcriber: ReturnType<AssemblyAI['streaming']['transcriber']> | null\n   isConnected: boolean\n   currentInterim: string\n   reconnectAttempts: number\n@@ -130,18 +130,26 @@\n         }\n       }\n \n-      state.transcriber = new RealtimeTranscriber({\n-        token: actualToken,\n+      // v3 streaming: authenticate with the user's key in the main process.\n+      // TODO: switch back to temporary tokens once v3 token minting is wired up.\n+      const apiKey = getApiKey('assemblyaiApiKey')\n+      if (!apiKey) {\n+        log.warn(`[${source.toUpperCase()}] No AssemblyAI API key in store (token ${actualToken ? 'present' : 'missing'})`)\n+        return { success: false }\n+      }\n+      const client = new AssemblyAI({ apiKey })\n+      state.transcriber = client.streaming.transcriber({\n         sampleRate: AUDIO_SAMPLE_RATE,\n+        speechModel: 'assemblyai-stt-3-7-realtime',\n         encoding: 'pcm_s16le',\n-        endUtteranceSilenceThreshold: 500,\n       })\n \n-      state.transcriber.on('transcript', (transcript) => {\n-        if (transcript.message_type === 'FinalTranscript' && transcript.text) {\n-          this.handleFinalTranscript(transcript.text, source)\n-        } else if (transcript.message_type === 'PartialTranscript' && transcript.text) {\n-          this.handlePartialTranscript(transcript.text, source)\n+      state.transcriber.on('turn', (turn) => {\n+        if (!turn.transcript) return\n+        if (turn.end_of_turn) {\n+          this.handleFinalTranscript(turn.transcript, source)\n+        } else {\n+          this.handlePartialTranscript(turn.transcript, source)\n         }\n       })\n "
+ }
+}

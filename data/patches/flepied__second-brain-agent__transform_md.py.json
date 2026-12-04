@@ -1,0 +1,35 @@
+{
+ "repo": "flepied/second-brain-agent",
+ "path": "transform_md.py",
+ "findings": [
+  {
+   "rule": "top-level-summarization",
+   "severity": "fails now",
+   "line": 317,
+   "code": "auto_chapters=True,"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "top-level-summarization",
+   "fixed": true,
+   "what_changed": "Removed auto_chapters=True from the aai.TranscriptionConfig in process_mp3_line. The chapters were never used, because only page_content (the transcript text) is saved."
+  }
+ ],
+ "developer_note": "Since October 20, 2026, AssemblyAI returns an error for auto_chapters. Every MP3 transcription in process_mp3_line was therefore failing and getting logged as 'Unable to transcript'. The patch drops auto_chapters from the TranscriptionConfig. Nothing else changes, because the chapter data was never written to the JSON output. If you want chapter-style summaries later, request them through Speech Understanding (speech_understanding.request.summarization) or an LLM Gateway call on the transcript text.",
+ "needs_developer_decision": "Decide whether you want summaries of the audio files at all. If you do, add a Speech Understanding or LLM Gateway call after transcription, and choose summary_type and effort (or which LLM model to use).",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "top-level-summarization"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 1,
+  "diff": "--- a/transform_md.py\n+++ b/transform_md.py\n@@ -314,7 +314,6 @@\n             return True\n         config = aai.TranscriptionConfig(\n             speaker_labels=True,\n-            auto_chapters=True,\n             entity_detection=True,\n         )\n         if url.startswith(\"~\"):"
+ }
+}

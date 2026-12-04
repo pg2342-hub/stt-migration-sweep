@@ -1,0 +1,35 @@
+{
+ "repo": "DVampire/Autogenesis",
+ "path": "autogenesis/plugins/default/assemblyai/tools/lemur.py",
+ "findings": [
+  {
+   "rule": "lemur",
+   "severity": "fails now",
+   "line": 20,
+   "code": "lemur = aai.Lemur()"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "lemur",
+   "fixed": true,
+   "what_changed": "Replaced aai.Lemur().task(...) with fetching each transcript's text and sending prompt + text to aai.LLMGateway().chat.completions.create(...), returning completion.choices[0].message.content."
+  }
+ ],
+ "developer_note": "aai.Lemur no longer exists in the Python SDK (removed in 1.0.0) and LeMUR itself was deprecated March 31, 2026, so this tool currently fails on every call. The patch loads each transcript's text by ID, appends it to the prompt, and sends it to LLM Gateway with max_tokens=1000, keeping the same tool name and response shape. Transcript loading uses aai.Transcript.get_by_id, which is not in the migration notes, so confirm it works with your SDK version; long multi-transcript inputs may also exceed the model's context window.",
+ "needs_developer_decision": "Set LLM_GATEWAY_MODEL to the LLM Gateway model you want for the \"default\" case; until you do, calls with final_model=\"default\" will fail. Also check that any final_model values callers pass (old LeMUR names such as anthropic/...) are valid LLM Gateway model IDs.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "lemur"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 11,
+  "diff": "--- a/autogenesis/plugins/default/assemblyai/tools/lemur.py\n+++ b/autogenesis/plugins/default/assemblyai/tools/lemur.py\n@@ -2,6 +2,9 @@\n \n from autogenesis.response.types import Response\n from autogenesis.plugins.default.assemblyai._base import AssemblyaiToolBase\n+\n+# TODO: choose an LLM Gateway model; used when final_model is \"default\" (old LeMUR default has no Gateway equivalent).\n+LLM_GATEWAY_MODEL = \"CHOOSE-LLM-GATEWAY-MODEL\"\n \n \n class AssemblyaiLemurTool(AssemblyaiToolBase):\n@@ -17,8 +20,10 @@\n             ids = [i for i in (transcript_ids or []) if i]\n             if not ids or not prompt:\n                 return self._fail(\"assemblyai.lemur: 'transcript_ids' and 'prompt' are required.\")\n-            lemur = aai.Lemur()\n-            result = lemur.task(prompt=prompt, final_model=final_model, transcript_ids=ids)\n-            return self._ok(\"LeMUR task completed.\", response=getattr(result, \"response\", str(result)))\n+            texts = [aai.Transcript.get_by_id(i).text or \"\" for i in ids]\n+            model = final_model if final_model and final_model != \"default\" else LLM_GATEWAY_MODEL\n+            gateway = aai.LLMGateway()\n+            completion = gateway.chat.completions.create(model=model, messages=[{\"role\": \"user\", \"content\": prompt + \"\\n\\n\" + \"\\n\\n\".join(texts)}], max_tokens=1000)\n+            return self._ok(\"LeMUR task completed.\", response=completion.choices[0].message.content)\n         except Exception as exc:  # noqa: BLE001\n             return self._fail(f\"assemblyai.assemblyai_lemur: {type(exc).__name__}: {exc}\")"
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "repo": "Keerthi421/Extension_3",
+ "path": "apps/backend/src/speech/assemblyai.ts",
+ "findings": [
+  {
+   "rule": "js-realtime-class",
+   "severity": "fails now",
+   "line": 93,
+   "code": "const transcriber = client.realtime.transcriber({"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "js-realtime-class",
+   "fixed": true,
+   "what_changed": "Switched client.realtime.transcriber to client.streaming.transcriber with speechModel 'assemblyai-stt-3-7-realtime', replaced the transcript.partial/transcript.final handlers with one 'turn' handler (end_of_turn marks the final and triggers utteranceEnd), and changed close(true)/close(false) to close() so Terminate is always sent."
+  }
+ ],
+ "developer_note": "The old realtime transcriber points at the inactive v2 endpoint, so every AssemblyAI stream currently fails on connect; this patch moves it to the v3 streaming transcriber on assemblyai-stt-3-7-realtime and maps 'turn' events onto your existing transcript/utteranceEnd events. v3 turns have no audio_start/audio_end or overall confidence, so startMs/endMs and confidence are now derived from turn.words (falling back to 0/1), which is not in the migration notes, so check that the field exists in your SDK typings and that the timing values look right. Both finalize() and close() now call close(), which sends Terminate and waits for the session to end, so there is no fast-abort path any more. Confirm config.sampleRate matches the PCM16 audio you actually send (16000 is typical).",
+ "needs_developer_decision": "",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "js-realtime-class"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 47,
+  "diff": "--- a/apps/backend/src/speech/assemblyai.ts\n+++ b/apps/backend/src/speech/assemblyai.ts\n@@ -1,10 +1,12 @@\n-import { AssemblyAI, type RealtimeTranscriber } from 'assemblyai';\n+import { AssemblyAI } from 'assemblyai';\n import { BaseSpeechStream, toArrayBuffer } from './base-stream';\n import {\n   SpeechError,\n   type SpeechProviderAdapter,\n   type SpeechProviderConfig,\n } from './types';\n+\n+type StreamingTranscriber = ReturnType<AssemblyAI['streaming']['transcriber']>;\n \n /**\n  * AssemblyAI real-time transcription.\n@@ -14,32 +16,28 @@\n  * `supportsDiarization` is false and events carry no `speaker`.\n  */\n class AssemblyAIStream extends BaseSpeechStream {\n-  constructor(private readonly transcriber: RealtimeTranscriber) {\n+  constructor(private readonly transcriber: StreamingTranscriber) {\n     super('assemblyai');\n \n     transcriber.on('open', () => this.markOpen());\n \n-    transcriber.on('transcript.partial', transcript => {\n-      if (!transcript.text) return;\n+    transcriber.on('turn', turn => {\n+      if (!turn.transcript) return;\n+      const isFinal = turn.end_of_turn;\n+      const words = turn.words ?? [];\n+      const startMs = words[0]?.start ?? 0;\n+      const endMs = words[words.length - 1]?.end ?? startMs;\n+      const confidence = words.length\n+        ? words.reduce((sum, w) => sum + (w.confidence ?? 0), 0) / words.length\n+        : isFinal ? 1 : 0;\n       this.emit('transcript', {\n-        startMs: transcript.audio_start,\n-        endMs: transcript.audio_end,\n-        text: transcript.text,\n-        confidence: transcript.confidence ?? 0,\n-        isFinal: false,\n+        startMs,\n+        endMs,\n+        text: turn.transcript,\n+        confidence,\n+        isFinal,\n       });\n-    });\n-\n-    transcriber.on('transcript.final', transcript => {\n-      if (!transcript.text) return;\n-      this.emit('transcript', {\n-        startMs: transcript.audio_start,\n-        endMs: transcript.audio_end,\n-        text: transcript.text,\n-        confidence: transcript.confidence ?? 1,\n-        isFinal: true,\n-      });\n-      this.emit('utteranceEnd', transcript.audio_end);\n+      if (isFinal) this.emit('utteranceEnd', endMs);\n     });\n \n     transcriber.on('error', error => {\n@@ -66,13 +64,13 @@\n     if (!this.isOpen) return;\n     // `close(true)` waits for the session-terminated ack, which is what\n     // flushes any audio still buffered server-side into a final transcript.\n-    await this.transcriber.close(true);\n+    await this.transcriber.close();\n   }\n \n   async close(): Promise<void> {\n     if (this.closed) return;\n     try {\n-      await this.transcriber.close(false);\n+      await this.transcriber.close();\n     } finally {\n       this.markClosed({ reason: 'client closed' });\n     }\n@@ -90,8 +88,9 @@\n     }\n \n     const client = new AssemblyAI({ apiKey: config.apiKey });\n-    const transcriber = client.realtime.transcriber({\n+    const transcriber = client.streaming.transcriber({\n       sampleRate: config.sampleRate,\n+      speechModel: 'assemblyai-stt-3-7-realtime',\n       encoding: 'pcm_s16le',\n     });\n "
+ }
+}

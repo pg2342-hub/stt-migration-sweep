@@ -1,0 +1,35 @@
+{
+ "repo": "GravityPoet/ChordVox",
+ "path": "src/helpers/assemblyAiStreaming.js",
+ "findings": [
+  {
+   "rule": "retiring-streaming-model",
+   "severity": "stops working Feb 1, 2027",
+   "line": 50,
+   "code": "params.set(\"speech_model\", \"universal-streaming-multilingual\");"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "retiring-streaming-model",
+   "fixed": true,
+   "what_changed": "Replaced the retiring 'universal-streaming-multilingual' speech_model with 'assemblyai-stt-3-7-realtime' in buildWebSocketUrl. The endpoint, auth token and message handling are unchanged."
+  }
+ ],
+ "developer_note": "universal-streaming-multilingual retires on February 1, 2027. After that date, sessions that request it will stop working. The patch switches the explicit speech_model to assemblyai-stt-3-7-realtime. That is the transcription model; the -agent variant is meant for voice agents, so it was not used for this dictation flow. When options.language is \"auto\" or unset, the code still sends no speech_model and relies on the server default, so check whether you want to pin assemblyai-stt-3-7-realtime on that path too. Also test the languages your users dictate in on the new model.",
+ "needs_developer_decision": "Decide whether to always set speech_model=assemblyai-stt-3-7-realtime, including when language is \"auto\", instead of relying on the server default.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "retiring-streaming-model"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 2,
+  "diff": "--- a/src/helpers/assemblyAiStreaming.js\n+++ b/src/helpers/assemblyAiStreaming.js\n@@ -47,7 +47,7 @@\n       token: options.token,\n     });\n     if (options.language && options.language !== \"auto\") {\n-      params.set(\"speech_model\", \"universal-streaming-multilingual\");\n+      params.set(\"speech_model\", \"assemblyai-stt-3-7-realtime\");\n     }\n     if (options.keyterms && options.keyterms.length > 0) {\n       params.set(\"keyterms_prompt\", JSON.stringify(options.keyterms.slice(0, 100)));"
+ }
+}

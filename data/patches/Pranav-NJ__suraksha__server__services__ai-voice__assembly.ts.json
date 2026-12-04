@@ -1,0 +1,47 @@
+{
+ "repo": "Pranav-NJ/suraksha",
+ "path": "server/services/ai-voice/assembly.ts",
+ "findings": [
+  {
+   "rule": "js-realtime-class",
+   "severity": "fails now",
+   "line": 73,
+   "code": "const rt = this.client!.realtime.createService({ sampleRate: 16000 });"
+  },
+  {
+   "rule": "deprecated-async-model",
+   "severity": "changes behavior",
+   "line": 38,
+   "code": "speech_model: 'best',"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "js-realtime-class",
+   "fixed": true,
+   "what_changed": "Replaced client.realtime.createService (which defaults to the inactive v2 endpoint) with client.streaming.transcriber using sampleRate 16000 and speechModel 'assemblyai-stt-3-7-realtime', and switched the 'transcript' handler to a 'turn' handler that reads turn.transcript."
+  },
+  {
+   "rule": "deprecated-async-model",
+   "fixed": true,
+   "what_changed": "Replaced the deprecated speech_model: 'best' with speech_models: ['assemblyai-stt-3-7', 'universal-2']."
+  }
+ ],
+ "developer_note": "streamTranscription currently fails on connect because the old realtime service points at the retired v2 endpoint, and speech_model 'best' is deprecated and silently rerouted. The patch moves streaming to the v3 streaming transcriber on assemblyai-stt-3-7-realtime and pins pre-recorded to ['assemblyai-stt-3-7', 'universal-2']. The 'turn' handler still calls onTranscript for every update, including in-progress turns, like the old 'transcript' event did. If you only want completed utterances, check turn.end_of_turn. Make sure the incoming audio is raw 16 kHz PCM, and that audioStream always emits 'end' so rt.close() sends Terminate; unterminated sessions are billed for up to 3 hours.",
+ "needs_developer_decision": "",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "deprecated-async-model",
+   "js-realtime-class"
+  ],
+  "rules_left": [],
+  "new_rules": [],
+  "claims_match_checks": true,
+  "changed_lines": 13,
+  "diff": "--- a/server/services/ai-voice/assembly.ts\n+++ b/server/services/ai-voice/assembly.ts\n@@ -35,7 +35,7 @@\n       const transcript = await this.client!.transcripts.transcribe({\n         audio: audioBuffer,\n         language_code: 'hi', // Hindi + English\n-        speech_model: 'best',\n+        speech_models: ['assemblyai-stt-3-7', 'universal-2'],\n         punctuate: true,\n         format_text: true,\n         dual_channel: false,\n@@ -70,11 +70,14 @@\n     }\n \n     try {\n-      const rt = this.client!.realtime.createService({ sampleRate: 16000 });\n+      const rt = this.client!.streaming.transcriber({\n+        sampleRate: 16000,\n+        speechModel: 'assemblyai-stt-3-7-realtime',\n+      });\n \n-      rt.on('transcript', (transcript) => {\n-        if (transcript.text) {\n-          onTranscript(transcript.text);\n+      rt.on('turn', (turn) => {\n+        if (turn.transcript) {\n+          onTranscript(turn.transcript);\n         }\n       });\n "
+ }
+}

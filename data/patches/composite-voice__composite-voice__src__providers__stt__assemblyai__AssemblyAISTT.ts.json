@@ -1,0 +1,48 @@
+{
+ "repo": "composite-voice/composite-voice",
+ "path": "src/providers/stt/assemblyai/AssemblyAISTT.ts",
+ "findings": [
+  {
+   "rule": "v2-streaming-url",
+   "severity": "fails now",
+   "line": 265,
+   "code": "let url = `wss://api.assemblyai.com/v2/realtime/ws?sample_rate=${sampleRate}`;"
+  },
+  {
+   "rule": "word-boost",
+   "severity": "changes behavior",
+   "line": 63,
+   "code": "wordBoost?: string[];"
+  }
+ ],
+ "fixes": [
+  {
+   "rule": "v2-streaming-url",
+   "fixed": true,
+   "what_changed": "Direct URL now targets wss://streaming.assemblyai.com/v3/ws with sample_rate and speech_model=assemblyai-stt-3-7-realtime; message types replaced with Begin/Turn/Termination and Turn.end_of_turn drives isFinal; audio is sent as raw binary frames instead of base64 JSON; disconnect sends {\"type\":\"Terminate\"}."
+  },
+  {
+   "rule": "word-boost",
+   "fixed": true,
+   "what_changed": "The wordBoost config list is now sent as the keyterms_prompt query parameter instead of word_boost; the public config field name is unchanged."
+  }
+ ],
+ "developer_note": "The v2 realtime endpoint is inactive, so this provider currently fails to connect; the patch moves it to the v3 streaming endpoint with assemblyai-stt-3-7-realtime, parses Turn messages (end_of_turn = final), sends raw PCM binary frames (still 16 kHz 16-bit PCM, ideally 50 ms chunks) and ends sessions with Terminate so they are not billed for the 3-hour auto-close. wordBoost terms are now sent as keyterms_prompt (max 100 phrases on streaming). Confidence, word timings and audioStart/audioEnd are no longer emitted, and v3 errors arrive on the socket error event, so check any consumers relying on those. Confirm WebSocketManager.send accepts an ArrayBuffer, and update your proxy to forward to the v3 URL (adding speech_model and an Authorization header).",
+ "needs_developer_decision": "The direct (non-proxy) path still passes the API key as a token query parameter; the migration notes only document header auth (Authorization: <API key>), which browsers cannot set on WebSockets, so decide whether to require the proxy for direct connections or switch to a temporary-token flow per AssemblyAI's v3 docs.",
+ "checks": {
+  "applies": true,
+  "apply_error": "",
+  "syntax_ok": true,
+  "syntax_error": "",
+  "rules_cleared": [
+   "v2-streaming-url"
+  ],
+  "rules_left": [
+   "word-boost"
+  ],
+  "new_rules": [],
+  "claims_match_checks": false,
+  "changed_lines": 132,
+  "diff": "--- a/src/providers/stt/assemblyai/AssemblyAISTT.ts\n+++ b/src/providers/stt/assemblyai/AssemblyAISTT.ts\n@@ -72,34 +72,24 @@\n  * Internal message types received from the AssemblyAI real-time WebSocket.\n  * @internal\n  */\n-interface AssemblyAISessionBeginsMessage {\n-  message_type: 'SessionBegins';\n-  session_id: string;\n-  expires_at: string;\n+interface AssemblyAIBeginMessage {\n+  type: 'Begin';\n+  id: string;\n+  expires_at: number;\n }\n \n-interface AssemblyAIPartialTranscriptMessage {\n-  message_type: 'PartialTranscript';\n-  text: string;\n-  audio_start: number;\n-  audio_end: number;\n-  confidence: number;\n-  words: Array<{ text: string; start: number; end: number; confidence: number }>;\n+interface AssemblyAITurnMessage {\n+  type: 'Turn';\n+  transcript: string;\n+  end_of_turn: boolean;\n+  turn_is_formatted: boolean;\n+  turn_order: number;\n }\n \n-interface AssemblyAIFinalTranscriptMessage {\n-  message_type: 'FinalTranscript';\n-  text: string;\n-  audio_start: number;\n-  audio_end: number;\n-  confidence: number;\n-  words: Array<{ text: string; start: number; end: number; confidence: number }>;\n-  punctuated: boolean;\n-  text_formatted: boolean;\n-}\n-\n-interface AssemblyAISessionTerminatedMessage {\n-  message_type: 'SessionTerminated';\n+interface AssemblyAITerminationMessage {\n+  type: 'Termination';\n+  audio_duration_seconds: number;\n+  session_duration_seconds: number;\n }\n \n interface AssemblyAIErrorMessage {\n@@ -107,10 +97,9 @@\n }\n \n type AssemblyAIMessage =\n-  | AssemblyAISessionBeginsMessage\n-  | AssemblyAIPartialTranscriptMessage\n-  | AssemblyAIFinalTranscriptMessage\n-  | AssemblyAISessionTerminatedMessage\n+  | AssemblyAIBeginMessage\n+  | AssemblyAITurnMessage\n+  | AssemblyAITerminationMessage\n   | AssemblyAIErrorMessage;\n \n /**\n@@ -262,10 +251,10 @@\n     }\n \n     const sampleRate = this.config.sampleRate ?? 16000;\n-    let url = `wss://api.assemblyai.com/v2/realtime/ws?sample_rate=${sampleRate}`;\n+    let url = `wss://streaming.assemblyai.com/v3/ws?sample_rate=${sampleRate}&speech_model=assemblyai-stt-3-7-realtime`;\n \n     if (this.config.wordBoost && this.config.wordBoost.length > 0) {\n-      url += `&word_boost=${encodeURIComponent(JSON.stringify(this.config.wordBoost))}`;\n+      url += `&keyterms_prompt=${encodeURIComponent(JSON.stringify(this.config.wordBoost))}`;\n     }\n \n     if (this.config.apiKey) {\n@@ -382,50 +371,44 @@\n         return;\n       }\n \n-      switch (message.message_type) {\n-        case 'SessionBegins':\n+      switch (message.type) {\n+        case 'Begin':\n           this.logger.info('AssemblyAI session started', {\n-            sessionId: message.session_id,\n+            sessionId: message.id,\n             expiresAt: message.expires_at,\n           });\n           break;\n \n-        case 'PartialTranscript':\n-          if (message.text) {\n-            this.emitTranscription({\n-              text: message.text,\n-              isFinal: false,\n-              confidence: message.confidence,\n-              metadata: {\n-                audioStart: message.audio_start,\n-                audioEnd: message.audio_end,\n-                words: message.words,\n-              },\n-            });\n+        case 'Turn':\n+          if (message.transcript) {\n+            if (message.end_of_turn) {\n+              this.emitTranscription({\n+                text: message.transcript,\n+                isFinal: true,\n+                speechFinal: true,\n+                utteranceComplete: true,\n+                metadata: {\n+                  turnOrder: message.turn_order,\n+                  textFormatted: message.turn_is_formatted,\n+                },\n+              });\n+            } else {\n+              this.emitTranscription({\n+                text: message.transcript,\n+                isFinal: false,\n+                metadata: {\n+                  turnOrder: message.turn_order,\n+                },\n+              });\n+            }\n           }\n           break;\n \n-        case 'FinalTranscript':\n-          if (message.text) {\n-            this.emitTranscription({\n-              text: message.text,\n-              isFinal: true,\n-              speechFinal: true,\n-              utteranceComplete: true,\n-              confidence: message.confidence,\n-              metadata: {\n-                audioStart: message.audio_start,\n-                audioEnd: message.audio_end,\n-                words: message.words,\n-                punctuated: message.punctuated,\n-                textFormatted: message.text_formatted,\n-              },\n-            });\n-          }\n-          break;\n-\n-        case 'SessionTerminated':\n-          this.logger.info('AssemblyAI session terminated');\n+        case 'Termination':\n+          this.logger.info('AssemblyAI session terminated', {\n+            audioDurationSeconds: message.audio_duration_seconds,\n+            sessionDurationSeconds: message.session_duration_seconds,\n+          });\n           break;\n \n         default:\n@@ -455,19 +438,8 @@\n     }\n \n     try {\n-      // Convert ArrayBuffer to base64\n-      const bytes = new Uint8Array(chunk);\n-      const parts: string[] = [];\n-      for (let i = 0; i < bytes.length; i++) {\n-        parts.push(String.fromCharCode(bytes[i] as number));\n-      }\n-      const base64Audio = btoa(parts.join(''));\n-\n-      const message = JSON.stringify({\n-        audio_data: base64Audio,\n-      });\n-\n-      this.wsManager.send(message);\n+      // v3 streaming expects raw binary audio frames\n+      this.wsManager.send(chunk);\n     } catch (error) {\n       this.logger.error('Failed to send audio chunk', error);\n     }\n@@ -508,7 +480,7 @@\n \n       // Send terminate session message\n       try {\n-        this.wsManager.send(JSON.stringify({ terminate_session: true }));\n+        this.wsManager.send(JSON.stringify({ type: 'Terminate' }));\n       } catch {\n         // Ignore send errors during disconnect\n       }"
+ }
+}
