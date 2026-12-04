@@ -15,7 +15,7 @@ SRC_PYSDK = "https://pypi.org/project/assemblyai/1.10.11/"
 FAILS_NOW = "fails now"
 FAILS_FEB1 = "stops working Feb 1, 2027"
 RETIRING = "being retired, date not announced"
-CHANGES = "changes behavior"
+CHANGES = "deprecated or changes output"
 SEVERITY_ORDER = [FAILS_NOW, FAILS_FEB1, RETIRING, CHANGES]
 
 
@@ -46,7 +46,7 @@ RULES = [
          SRC_PYSDK, ("py",), r"\bRealtimeTranscriber\b"),
     Rule("js-realtime-class", FAILS_NOW,
          "Uses the JS SDK's old realtime transcriber",
-         "The JS SDK (4.43.4) still ships RealtimeTranscriber, but it defaults to the inactive v2 URL, "
+         "The JS SDK (4.43.5) still ships RealtimeTranscriber, but it defaults to the inactive v2 URL, "
          "so the code builds and then fails when it connects.",
          "Use client.streaming.transcriber({ sampleRate, speechModel: 'assemblyai-stt-3-7-realtime' }) "
          "and handle 'turn' events.",
@@ -61,8 +61,8 @@ RULES = [
          r"""["']?\b(summarization|auto_chapters|autoChapters)\b["']?\s*[:=]\s*(True|true)\b"""),
     Rule("lemur", FAILS_NOW,
          "Calls LeMUR",
-         "LeMUR was deprecated on March 31, 2026 in favor of LLM Gateway, and the Python SDK dropped "
-         "its Lemur class in 1.0.0 (August 2026).",
+         "LeMUR was deprecated on March 31, 2026 in favor of LLM Gateway; the Python SDK dropped "
+         "its Lemur class in 1.0.0 (August 2026) and the current JS SDK no longer has it, so the call fails on a current SDK.",
          "Send the transcript text to LLM Gateway (aai.LLMGateway().chat.completions.create(...) or the "
          "OpenAI-compatible base URL https://llm-gateway.assemblyai.com/v1).",
          SRC_MODELS, ("py", "js"),

@@ -11,7 +11,7 @@ This repo finds public code that calls AssemblyAI, checks it against that transi
 ## What it found (swept 2026-12-04)
 
 - 1,094 public projects that call AssemblyAI and were updated in the last 12 months.
-- 468 of them have code the transition breaks or changes: 196 fail today, 91 stop working on February 1, 101 use the Voice Agent API (being retired), and 80 change behavior (deprecated model names, `word_boost` on STT-3.7).
+- 468 of them have code the transition breaks or changes: 196 fail today, 91 stop working on February 1, 101 more use the Voice Agent API (being retired, 107 use it in all), and 80 pin a deprecated model or use `word_boost`, which STT-3.7 does not support.
 - 170 more run pre-recorded transcription with no model set, so their output may change on December 8 if their account defaulted to Universal-3 Pro.
 - Hand check: 36 of 40 randomly drawn findings were real (`data/precision_check.json`).
 

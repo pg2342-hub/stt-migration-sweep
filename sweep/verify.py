@@ -1,4 +1,4 @@
-"""Offline re-check of every published patch: the lines a patch adds must not trigger a check,
+"""Offline re-check of every published patch: the lines a patch adds must not bring in a new problem,
 and each record must carry its validation results. Runs in CI on every push."""
 import json, pathlib, sys
 from .checks import check_file
@@ -16,9 +16,10 @@ def main():
             if k not in c:
                 bad.append(f"{p.name}: missing {k}")
         added = "\n".join(l[1:] for l in c.get("diff", "").splitlines() if l.startswith("+") and not l.startswith("+++"))
-        hits = check_file(rec["path"], added)[0]
-        if hits:
-            bad.append(f"{p.name}: added lines trigger {[h['rule'] for h in hits]}")
+        left = set(c.get("rules_left", []))  # problems the patch leaves for a person, by design
+        hits = [h["rule"] for h in check_file(rec["path"], added)[0] if h["rule"] not in left]
+        if hits or c.get("new_rules"):
+            bad.append(f"{p.name}: patch adds {sorted(set(hits) | set(c.get('new_rules', [])))}")
     print(f"{n} patch records checked, {len(bad)} problems")
     for b in bad: print(" ", b)
     sys.exit(1 if bad else 0)
