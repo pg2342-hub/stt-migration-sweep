@@ -1,0 +1,229 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AssemblyAI migration sweep</title>
+<meta name="description" content="A sweep of public code that calls AssemblyAI, checked against the November 2026 model transition, with a drafted patch and developer note for a sample of projects.">
+<style>
+.head{padding:8px 0 0}
+.head h1{margin:40px 0 14px}
+.head .lead{max-width:40em}
+.board{margin:32px 0 0;border:1px solid var(--rule);border-radius:16px;background:#f7f7f5;overflow:hidden;scroll-margin-top:24px}
+.bar-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:16px 24px;border-bottom:1px solid var(--rule)}
+.cap{margin:0;color:var(--ink-2);font-size:15px}
+.seg{display:flex;width:fit-content;max-width:100%;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--rule);border-radius:999px;background:#f7f7f5}
+.seg button{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--ink-2);font:500 14px/1 var(--sans);cursor:pointer}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--paper)}
+.vline{padding:22px 24px 6px}
+.vline h2{all:unset;display:block;font:300 34px/1.15 var(--serif)}
+.vline p{margin:8px 0 0;font-size:17px;max-width:46em}
+.tally{padding:18px 24px 22px}
+.stack{display:flex;height:22px;border-radius:5px;overflow:hidden;gap:2px}
+.stack i{display:block;height:100%;transition:flex-grow .3s var(--ease)}
+.k-broken{background:var(--ink)}
+.k-retiring{background:repeating-linear-gradient(135deg,var(--ink) 0 1.5px,transparent 1.5px 6px);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.k-changes{background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.k-ok{background:var(--green)}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:14px}
+.counts div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:baseline}
+.counts b{grid-row:span 2;font:300 36px/1 var(--serif);font-variant-numeric:tabular-nums}
+.counts .lab{display:flex;align-items:center;gap:8px;font:500 13px/1.3 var(--mono)}
+.counts .lab i{width:12px;height:12px;border-radius:3px;flex:none}
+.counts span:last-child{color:var(--ink-2);font-size:14px;line-height:1.35}
+.queue{border-top:1px solid var(--rule);padding:6px 24px 22px}
+.queue h3{display:flex;align-items:baseline;gap:10px;margin:18px 0 10px;font:300 20px/1.2 var(--serif)}
+.queue h3 span{font:400 13px/1 var(--mono);color:var(--ink-2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px}
+button.tile{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:8px;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--paper);color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:border-color .2s,transform .2s var(--ease)}
+button.tile:hover{border-color:var(--ink);transform:translateY(-2px)}
+button.tile[aria-expanded=true]{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.tile .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tile .meta{font:400 12.5px/1.3 var(--sans);color:var(--ink-2)}
+.tile .file{font:400 12.5px/1.3 var(--mono);color:var(--ink-2);overflow-wrap:anywhere}
+.tile .what{font:300 17px/1.25 var(--serif)}
+.tile .res{font-size:13px;color:var(--ink-2)}
+.sev{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:999px;border:1px solid var(--ink);font:500 11px/1 var(--mono);white-space:nowrap}
+.sev.broken{background:var(--ink);color:var(--paper)}
+.sev.retiring{border-style:dashed}
+.sev.changes{color:var(--ink-2);border-color:var(--rule)}
+.sev.ok{background:var(--green-wash);color:var(--green);border-color:var(--green-wash)}
+.detail{border-top:1px solid var(--rule);padding:18px 24px 22px;background:var(--paper)}
+.detail h3{margin:0 0 4px;font:300 22px/1.2 var(--serif)}
+.detail .hint{margin:0;color:var(--ink-2);font-size:15px}
+.detail .path{font:400 13px/1.4 var(--mono);color:var(--ink-2);overflow-wrap:anywhere}
+.find{list-style:none;margin:12px 0 0;padding:0}
+.find li{display:grid;grid-template-columns:10.5em minmax(0,1fr);gap:4px 14px;padding:9px 0;border-top:1px solid var(--rule-soft)}
+.find li:first-child{border-top:0}
+.find code{font:400 12.5px/1.45 var(--mono);overflow-wrap:anywhere;color:var(--ink-2)}
+.notebox{margin:14px 0 0;padding:14px 16px;border:1px solid var(--rule);border-radius:12px;background:#f7f7f5;font-size:15px}
+.notebox b{display:block;font:500 13px/1.3 var(--sans);margin-bottom:4px}
+.checks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+pre.diff{margin:12px 0 0;max-height:360px;overflow:auto;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:#f7f7f5;font:400 12.5px/1.5 var(--mono);white-space:pre}
+pre.diff .a{color:var(--green-deep);background:var(--green-wash)}
+pre.diff .d{color:var(--ink-2);text-decoration:line-through;text-decoration-color:rgb(0 0 0/.25)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:56px;align-items:start;margin-top:8px}
+.content h2{scroll-margin-top:24px}
+.side{position:sticky;top:24px;margin-top:64px;display:grid;gap:22px;font-size:14px;color:var(--ink-2)}
+.side h3{margin:0 0 6px;font:500 13px/1.3 var(--sans);color:var(--ink)}
+.side p{margin:0}
+.side nav a{display:block;padding:5px 0;color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-soft)}
+.side nav a:hover{color:var(--ink)}
+.side pre{font-size:12px;margin:6px 0 0;white-space:pre-wrap}
+.point{font-size:17px;max-width:40em}
+.note{color:var(--ink-2);font-size:15px;max-width:44em;margin-top:14px}
+.tl{width:100%;height:auto;display:block;margin-top:8px}
+.tl text{font-family:var(--sans);font-size:12px;fill:var(--ink-2);font-variant-numeric:tabular-nums}
+.tl .big{font-family:var(--serif);font-size:20px;font-weight:300;fill:var(--ink)}
+.score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--rule);border-radius:16px;background:#f7f7f5;overflow:hidden}
+.score div{padding:18px 20px;font-size:14px;color:var(--ink-2);line-height:1.4}
+.score div+div{border-left:1px solid var(--rule)}
+.score b{display:block;font:300 34px/1.1 var(--serif);color:var(--ink);margin-bottom:6px}
+.score b small{font-size:20px;color:var(--ink-2)}
+table.t td.n{font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
+@media (max-width:1000px){
+ .layout{grid-template-columns:minmax(0,1fr);gap:0}
+ .side{position:static;margin-top:48px}
+ .counts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .score{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .score div:nth-child(3){border-left:0}
+ .score div:nth-child(n+3){border-top:1px solid var(--rule)}
+}
+@media (max-width:640px){
+ .bar-top,.vline,.tally,.queue,.detail{padding-left:16px;padding-right:16px}
+ .vline h2{font-size:28px}
+ .find li{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){button.tile,.stack i{transition:none}}
+</style></head><body><main>
+
+<div class="head">
+<h1>AssemblyAI migration sweep</h1>
+<p class="lead">AssemblyAI moved to its STT-3.7 models on November 17, 2026, and older code paths are failing or retiring on a schedule. This sweep reads public code that calls AssemblyAI, finds what the transition breaks, and drafts a patch and a short note for each developer to review.</p>
+</div>
+
+<section class="board" id="board" aria-labelledby="verdict-h">
+  <div class="bar-top">
+    <div class="seg" role="radiogroup" aria-label="Which date to show">
+      <button type="button" role="radio" aria-checked="true" data-v="today">Today, Dec 4</button>
+      <button type="button" role="radio" aria-checked="false" data-v="feb1" tabindex="-1">On Feb 1, 2027</button>
+    </div>
+    <p class="cap" id="cap"></p>
+  </div>
+  <div class="vline" aria-live="polite"><h2 id="verdict-h"></h2><p id="takeaway"></p></div>
+  <div class="tally"><div class="stack" id="stack" aria-hidden="true"></div><div class="counts" id="counts"></div></div>
+  <div class="queue">
+    <h3>Patch queue <span id="qcount"></span></h3>
+    <div class="tiles" id="tiles"></div>
+  </div>
+  <div class="detail" id="detail" aria-live="polite"></div>
+</section>
+
+<div class="layout">
+<div class="content">
+
+<h2 id="why">Why start with code that already shipped</h2>
+<p class="point">Most of these projects will never open a support ticket. Their transcription stops, or quietly changes, and the developer finds out from a user. Reading their public code first lets an onboarding engineer reach out with the fix already written, before the date that breaks it.</p>
+
+<h2 id="timeline">When each problem hits</h2>
+<svg class="tl" id="tl" viewBox="0 0 760 200" role="img" aria-labelledby="tl-t"><title id="tl-t">Active projects with code that fails, by date</title></svg>
+<p class="note" id="tlnote"></p>
+
+<h2 id="rules">What it checks</h2>
+<div class="scroll"><table class="t" id="rulesT"><thead><tr><th>Check</th><th>When it hits</th><th>Active projects</th><th>Source</th></tr></thead><tbody></tbody></table></div>
+
+<h2 id="accuracy">How much to trust it</h2>
+<div class="score" id="stats"></div>
+<p class="note" id="statnote"></p>
+
+</div>
+<aside class="side" aria-label="About this build">
+  <nav aria-label="On this page"><a href="#board">Projects and patch queue</a><a href="#why">Why start here</a><a href="#timeline">When each problem hits</a><a href="#rules">What it checks</a><a href="#accuracy">How much to trust it</a></nav>
+  <div><h3>Data</h3><p id="datanote"></p></div>
+  <div><h3>Run it yourself</h3><p>Python 3.10 or later and the gh CLI. Patches need an Anthropic API key.</p><pre>python3 -m unittest discover -s tests
+python3 -m sweep.collect
+python3 -m sweep.fetch
+python3 -m sweep.scan
+python3 -m sweep.select
+python3 -m sweep.patch submit
+python3 -m sweep.patch collect</pre></div>
+  <div><a class="pill" href="https://github.com/pg2342-hub/stt-migration-sweep">Code on GitHub</a></div>
+</aside>
+</div>
+</main>
+<script>
+const D = /*DATA*/null;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n.toLocaleString("en-US");
+let view = "today", sel = null;
+const SEV = {"fails now":"broken","stops working Feb 1, 2027":"retiring-feb","being retired, date not announced":"retiring","changes behavior":"changes"};
+function cls(sev, v){ const k = SEV[sev]; if (k==="retiring-feb") return v==="feb1" ? "broken" : "retiring"; return k; }
+function label(sev, v){
+  if (sev==="fails now") return "FAILS NOW";
+  if (sev==="stops working Feb 1, 2027") return v==="feb1" ? "FAILS" : "FAILS FEB 1";
+  if (sev==="being retired, date not announced") return "RETIRING";
+  return "CHANGES";
+}
+const seg=[...document.querySelectorAll(".seg button")];
+function show(v){ view=v; seg.forEach(b=>{const on=b.dataset.v==v; b.setAttribute("aria-checked",String(on)); b.tabIndex=on?0:-1;}); render(); }
+seg.forEach((b,i)=>{ b.addEventListener("click",()=>show(b.dataset.v));
+  b.addEventListener("keydown",e=>{ if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return; e.preventDefault(); const n=seg[(i+1)%seg.length]; show(n.dataset.v); n.focus(); }); });
+
+function render(){
+  const T = D.totals, s = D.states[view];
+  document.getElementById("cap").textContent = view==="today" ? "Public projects updated in the last 12 months, checked on Dec 4, 2026." : "The same projects if nothing changes before the older streaming models retire.";
+  document.getElementById("verdict-h").textContent = `${fmt(s.broken)} of ${fmt(T.active)} projects ${view==="today"?"have code that fails today":"fail by Feb 1, 2027"}`;
+  document.getElementById("takeaway").innerHTML = view==="today"
+    ? `<b>${fmt(T.flagged)} projects</b> (${Math.round(100*T.flagged/T.active)}%) have code the transition breaks or changes. ${fmt(T.default_switch_only)} more set no model and may see different output after the Dec 8 default switch.`
+    : `Another <b>${fmt(s.broken - D.states.today.broken)} projects</b> stop working when universal-streaming and Universal-3.5 Pro realtime retire, unless they move to STT-3.7.`;
+  const parts=[["broken",s.broken,"FAILS","code stops working"],["retiring",s.retiring,"RETIRING",view==="today"?"fails on Feb 1, or Voice Agent API retiring":"Voice Agent API, no date announced"],["changes",s.changes,"CHANGES","runs, but on a different model or setting"],["ok",s.ok,"CLEAR","no problem found"]];
+  document.getElementById("stack").innerHTML = parts.map(p=>`<i class="k-${p[0]}" style="flex-grow:${p[1]}"></i>`).join("");
+  document.getElementById("counts").innerHTML = parts.map(p=>`<div><b>${fmt(p[1])}</b><span class="lab"><i class="k-${p[0]}"></i>${p[2]}</span><span>${p[3]}</span></div>`).join("");
+  document.getElementById("qcount").textContent = `${D.queue.length} sampled projects, ${D.queue.filter(q=>q.ready).length} with a patch that passed every check`;
+  document.getElementById("tiles").innerHTML = D.queue.map((q,i)=>`<button type="button" class="tile" data-i="${i}" aria-expanded="${sel===i}" aria-controls="detail">
+    <span class="top"><span class="sev ${cls(q.severity,view)}">${label(q.severity,view)}</span></span><span class="meta">${esc(q.lang)} · ${fmt(q.stars)} stars</span>
+    <span class="what">${esc(q.title)}</span>
+    <span class="file">${esc(q.file)}</span>
+    <span class="res">${q.ready?"Patch ready to review":q.status}</span></button>`).join("");
+  document.querySelectorAll("button.tile").forEach(b=>b.addEventListener("click",()=>pick(+b.dataset.i)));
+  const det=document.getElementById("detail");
+  if (sel===null){ det.innerHTML=`<p class="hint">Select a project to read what breaks, the drafted note to its developer, and the patch.</p>`; return; }
+  const q=D.queue[sel];
+  const diff=(q.diff||"").split("\n").map(l=>l.startsWith("+")&&!l.startsWith("+++")?`<span class="a">${esc(l)}</span>`:l.startsWith("-")&&!l.startsWith("---")?`<span class="d">${esc(l)}</span>`:esc(l)).join("\n");
+  det.innerHTML = `<h3>${esc(q.title)}</h3><p class="path">${esc(q.lang)} project, ${fmt(q.stars)} stars · ${esc(q.file)}</p>
+   <ul class="find">${q.findings.map(f=>`<li><span><span class="sev ${cls(f.severity,view)}">${label(f.severity,view)}</span></span><span>${esc(f.title)}<br><code>line ${f.line}: ${esc(f.code)}</code></span></li>`).join("")}</ul>
+   ${q.note?`<div class="notebox"><b>Draft note to the developer (for review before sending)</b>${esc(q.note)}</div>`:""}
+   ${q.decision?`<div class="notebox"><b>Left for the developer to decide</b>${esc(q.decision)}</div>`:""}
+   <div class="checks">${q.checks.map(c=>`<span class="sev ${c[1]?"ok":"broken"}">${esc(c[0])}</span>`).join("")}</div>
+   ${q.diff?`<pre class="diff" aria-label="Patch">${diff}</pre>`:""}`;
+}
+function pick(i){ sel = sel===i?null:i; render(); const b=document.querySelector(`button.tile[data-i="${i}"]`); b&&b.focus(); }
+
+// signature visual: projects whose code fails, by date
+(function(){
+  const pts=D.timeline, W=760, H=200, L=40, R=20, top=30, base=150, max=Math.max(...pts.map(p=>p.n));
+  const t0=Date.parse(pts[0].date), t1=Date.parse(pts[pts.length-1].date)+24*864e5;
+  const x=d=>L+(W-L-R)*(Date.parse(d)-t0)/(t1-t0), y=n=>base-(base-top)*n/max;
+  let s=`<line x1="${L}" y1="${base}" x2="${W-R}" y2="${base}" stroke="var(--rule)"/>`;
+  let path=`M${x(pts[0].date)},${base}`;
+  pts.forEach((p,i)=>{ if(i>0) path+=` H${x(p.date)}`; path+=` V${y(p.n)}`; });
+  path+=` H${W-R} V${base} Z`;
+  s+=`<path d="${path}" fill="var(--ink)" opacity=".9"/>`;
+  pts.forEach((p,i)=>{ const xx=x(p.date), anchor=i===0?"start":"middle";
+    if(i>0 && i<pts.length-1){
+      s+=`<line x1="${xx}" y1="${base}" x2="${xx}" y2="${y(p.n)}" stroke="var(--paper)" stroke-dasharray="3 3"/><line x1="${xx}" y1="${y(p.n)-32}" x2="${xx}" y2="${top-14}" stroke="var(--ink-2)" stroke-dasharray="3 3"/>`;
+      s+=`<text x="${xx+6}" y="${top-6}" text-anchor="start">${esc(p.label)} · ${esc(p.event)}</text>`; return; }
+    s+=`<line x1="${xx}" y1="${base}" x2="${xx}" y2="${base+6}" stroke="var(--ink-2)"/>`;
+    s+=`<text x="${xx}" y="${base+22}" text-anchor="${anchor}">${esc(p.label)}</text>`;
+    s+=`<text x="${xx}" y="${base+38}" text-anchor="${anchor}">${esc(p.event)}</text>`;
+    if(p.n) s+=`<text class="big" x="${xx+(anchor==="end"?-6:6)}" y="${y(p.n)-8}" text-anchor="${anchor==="end"?"end":"start"}">${fmt(p.n)}</text>`; });
+  document.getElementById("tl").innerHTML=s;
+  document.getElementById("tlnote").textContent=D.tlnote;
+})();
+document.querySelector("#rulesT tbody").innerHTML=D.rules.map(r=>`<tr><td>${esc(r.title)}</td><td>${esc(r.severity)}</td><td class="n">${fmt(r.repos)}</td><td><a href="${esc(r.source)}">${esc(r.source_label)}</a></td></tr>`).join("");
+const E=D.eval;
+document.getElementById("stats").innerHTML=[
+  [`${E.real} <small>of ${E.sampled}</small>`,"randomly drawn findings were real when read by hand"],
+  [`${E.applies} <small>of ${E.patched}</small>`,"drafted patches applied cleanly and passed a syntax check"],
+  [`${E.cleared} <small>of ${E.patched}</small>`,"patches cleared every problem the checks found, with none added"],
+  [`$${E.cost}`,"model spend for all drafted patches"]].map(s=>`<div><b>${s[0]}</b>${s[1]}</div>`).join("");
+document.getElementById("statnote").textContent=E.note;
+document.getElementById("datanote").textContent=D.datanote;
+render();
+</script></body></html>
