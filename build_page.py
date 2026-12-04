@@ -1,3 +1,4 @@
+import re
 """Builds docs/index.html from the sweep's own output (findings + drafted patches).
 
 Usage: python3 docs/build_page.py
@@ -18,6 +19,9 @@ def src_label(u):
 
 def main():
     data = json.loads((ROOT / "data" / "findings.json").read_text())
+    for f in data["files"]:  # findings.json predates the label rename; severity comes from the rule
+        for x in f["findings"]:
+            x["severity"] = CHANGES if x["severity"] == "changes behavior" else x["severity"]
     files = [f for f in data["files"] if f["active"]]
     by_repo = collections.defaultdict(list)
     for f in files:
@@ -44,6 +48,18 @@ def main():
     rules.sort(key=lambda r: (SEVERITY_ORDER.index(r["severity"]), -r["repos"]))
 
     queue, applies, cleared, patched = [], 0, 0, 0
+    def redact(text, repo):
+        """Keep projects unnamed: drop the owner and repo name tokens, and dashes the page style avoids."""
+        common = {"voice", "agent", "agents", "audio", "course", "server", "python", "typescript", "desktop", "examples",
+                  "platform", "speech", "text", "with", "assemblyai", "english", "project", "research", "labs", "open",
+                  "source", "backend", "intelligence", "artificial", "langchain", "langgraph", "notebooks", "deepagents",
+                  "flow", "second", "brain", "sales", "saas", "nextjs", "inngest", "clerk", "app", "transcribe", "edtech",
+                  "waves", "extension", "composite", "effect", "rivet", "beacon", "riley", "smallest", "pieces", "active"}
+        parts = {w for part in repo.split("/") for w in re.split(r"[-_.]", part) + [part, re.sub(r"(?i)[-_]?ai$", "", part)]
+                 if len(w) > 3 and w.lower() not in common}
+        for tok in sorted(parts, key=len, reverse=True):
+            text = re.sub(re.escape(tok), "this project", text, flags=re.I)
+        return text.replace("\u2014", "-").replace("\u2013", "-")
     for f in [f for f in data["files"] if f.get("patch_sample")]:
         key = f["repo"].replace("/", "__") + "__" + f["path"].replace("/", "__")
         pp = ROOT / "data" / "patches" / f"{key}.json"
@@ -58,10 +74,10 @@ def main():
             q["status"] = "No draft (" + rec["error"] + ")"
         else:
             c = rec["checks"]; patched += 1
-            q["note"] = rec.get("developer_note", ""); q["decision"] = rec.get("needs_developer_decision", "")
+            q["note"] = redact(rec.get("developer_note", ""), f["repo"]); q["decision"] = redact(rec.get("needs_developer_decision", ""), f["repo"])
             base = f["path"].split("/")[-1]
-            q["diff"] = "\n".join(("--- a/" + base) if l.startswith("--- ") else ("+++ b/" + base) if l.startswith("+++ ") else l
-                                  for l in c["diff"].split("\n"))
+            q["diff"] = redact("\n".join(("--- a/" + base) if l.startswith("--- ") else ("+++ b/" + base) if l.startswith("+++ ") else l
+                                  for l in c["diff"].split("\n")), f["repo"])
             ok_apply = c["applies"] and c["syntax_ok"]
             ok_clear = ok_apply and not c["rules_left"] and not c["new_rules"]
             applies += ok_apply; cleared += ok_clear
@@ -70,7 +86,7 @@ def main():
                            ["No new problems", not c["new_rules"]]]
             q["ready"] = ok_clear
             if not ok_clear:
-                q["status"] = "Needs a person: " + ("edits did not apply" if not c["applies"] else "syntax error" if not c["syntax_ok"] else "rebuild explained, not patched" if c["rules_left"] else "new problem found")
+                q["status"] = "Needs a person: " + ("edits did not apply" if not c["applies"] else "syntax error" if not c["syntax_ok"] else "left for a person, path explained" if c["rules_left"] else "new problem found")
         queue.append(q)
     order = {FAILS_NOW: 0, FAILS_FEB1: 1, RETIRING: 2, CHANGES: 3}
     queue.sort(key=lambda q: (order[q["severity"]], not q["ready"], -q["stars"]))

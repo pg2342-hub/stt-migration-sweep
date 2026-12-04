@@ -152,7 +152,7 @@ const D = /*DATA*/null;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt = n => n.toLocaleString("en-US");
 let view = "today", sel = null;
-const SEV = {"fails now":"broken","stops working Feb 1, 2027":"retiring-feb","being retired, date not announced":"retiring","changes behavior":"changes"};
+const SEV = {"fails now":"broken","stops working Feb 1, 2027":"retiring-feb","being retired, date not announced":"retiring","deprecated or changes output":"changes"};
 function cls(sev, v){ const k = SEV[sev]; if (k==="retiring-feb") return v==="feb1" ? "broken" : "retiring"; return k; }
 function label(sev, v){
   if (sev==="fails now") return "FAILS NOW";
