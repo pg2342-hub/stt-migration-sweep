@@ -1,0 +1,35 @@
+name: draft patches
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install "anthropic>=0.70"
+      - name: Download the flagged files from their public repos
+        run: python -m sweep.fetch_flagged
+      - name: Submit one batch (cached system prompt, half price)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m sweep.patch submit
+      - name: Wait for the batch, then check every patch
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m sweep.patch collect
+      - name: Commit the results
+        run: |
+          git config user.name "Pranav Gudise"
+          git config user.email "273664482+pg2342-hub@users.noreply.github.com"
+          git add data/patches data/batch_usage.json data/batch_id.txt
+          git commit -m "Add drafted patches from the batch run" || echo "nothing to commit"
+          git push

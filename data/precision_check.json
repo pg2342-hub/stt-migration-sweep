@@ -1,0 +1,407 @@
+{
+ "method": "40 findings drawn at random (seed 2026) from active repos, each read by hand on the flagged line",
+ "real": 36,
+ "total": 40,
+ "items": [
+  {
+   "i": 0,
+   "repo": "cyai/india-innovates-voice-agent",
+   "path": "src/pipecat/services/assemblyai.py",
+   "rule": "py-realtime-class",
+   "line": 49,
+   "code": "self._transcriber: aai.RealtimeTranscriber | None = None",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 1,
+   "repo": "Riontuscano/SKILL_UP_Updated",
+   "path": "backend2/YT_transcript/app.py",
+   "rule": "deprecated-async-model",
+   "line": 150,
+   "code": "json={\"audio_url\": audio_url, \"speech_model\": \"nano\"},",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 2,
+   "repo": "MONSTERBOY110/Saakshi",
+   "path": "tests/unit/tokens.test.ts",
+   "rule": "voice-agent-api",
+   "line": 50,
+   "code": "\"https://agents.assemblyai.com/v1/token?expires_in_seconds=60&max_session_duration_seconds=3600\",",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 3,
+   "repo": "TanMinhNgo/flowbase-productivity",
+   "path": "hooks/use-assemblyai-voice-agent.ts",
+   "rule": "voice-agent-api",
+   "line": 51,
+   "code": "`wss://agents.assemblyai.com/v1/ws?token=${encodeURIComponent(data.token)}`,",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 4,
+   "repo": "channallikrishnasai/The-Opero",
+   "path": "core/assemblyai_voice.py",
+   "rule": "py-realtime-class",
+   "line": 52,
+   "code": "if not hasattr(aai, \"RealtimeTranscriber\") or not hasattr(aai, \"RealtimeFinalTranscript\"):",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 5,
+   "repo": "J-Pster/pster-cliping",
+   "path": "engine/src/clipador/transcribe/assemblyai_transcriber.py",
+   "rule": "word-boost",
+   "line": 158,
+   "code": "\"word_boost\": list(self.vocabulary.terms),",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 6,
+   "repo": "daiwiksanthosh1760-ctrl/Thinkwispr6",
+   "path": "src/helpers/assemblyAiStreaming.js",
+   "rule": "retiring-streaming-model",
+   "line": 50,
+   "code": "params.set(\"speech_model\", \"universal-streaming-multilingual\");",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 7,
+   "repo": "agapemiteu/vllo",
+   "path": "scripts/probe.ts",
+   "rule": "voice-agent-api",
+   "line": 13,
+   "code": "const ws = new WebSocket(\"wss://agents.assemblyai.com/v1/ws\", { headers: { Authorization: `Bearer ${process.env.ASSEMBLYAI_API_KEY}` } });",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 8,
+   "repo": "utter-one/bonsai",
+   "path": "src/services/providers/asr/AssemblyAiAsrProvider.ts",
+   "rule": "retiring-streaming-model",
+   "line": 28,
+   "code": "speechModel: z.enum(['universal-streaming-english', 'universal-streaming-multilingual']).default('universal-streaming-english').describe('Speech model to use: English-only or multilingual (supports En",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 9,
+   "repo": "soniox/soniox-compare",
+   "path": "stt/config.py",
+   "rule": "retiring-streaming-model",
+   "line": 99,
+   "code": "model=\"universal-streaming-multilingual\",",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 10,
+   "repo": "parz3val/football-ai",
+   "path": "agent.py",
+   "rule": "voice-agent-api",
+   "line": 13,
+   "code": "AGENT_WS_URL = \"wss://agents.assemblyai.com/v1/ws\"",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 11,
+   "repo": "Hung-Thinhh/wtfMusic",
+   "path": "src/controller/admin/song.js",
+   "rule": "word-boost",
+   "line": 427,
+   "code": "word_boost: ['aws', 'azure', 'google cloud'],",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 12,
+   "repo": "kosesena/GlovesOn",
+   "path": "checks/probe_voice_provider.py",
+   "rule": "voice-agent-api",
+   "line": 31,
+   "code": "response = await client.get('https://agents.assemblyai.com/v1/token',",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 13,
+   "repo": "jashpal2003/PharmaRefill-AI",
+   "path": "evals/benchmark_eval.py",
+   "rule": "word-boost",
+   "line": 82,
+   "code": "cfg = aai.TranscriptionConfig(word_boost=FDA_WORD_BOOST, boost_param=\"high\") if boosted else aai.TranscriptionConfig()",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 14,
+   "repo": "transkit-app/transkit-desktop",
+   "path": "src/services/transcription/assemblyai_stt/client.js",
+   "rule": "v2-streaming-url",
+   "line": 17,
+   "code": "const ASSEMBLYAI_WS_BASE = 'wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000';",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 15,
+   "repo": "0xjc65eth/CYPHER-V3",
+   "path": "src/ai/cypher-v2/integrations/AssemblyAIIntegration.ts",
+   "rule": "word-boost",
+   "line": 89,
+   "code": "wordBoost?: string[];",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 16,
+   "repo": "muhammedmuazchowdhury-hue/Aseembly-ai-voice-agent-",
+   "path": "artifacts/api-server/src/services/assemblyai.ts",
+   "rule": "js-realtime-class",
+   "line": 182,
+   "code": "const rt = aai.realtime.transcriber({",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 17,
+   "repo": "jonnycarpenter/c1-intelligence-hub",
+   "path": "backend/app/ingestion/podcasts/resolvers/assemblyai.py",
+   "rule": "top-level-summarization",
+   "line": 121,
+   "code": "auto_chapters=True,",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 18,
+   "repo": "Laxcorp-Research/project-raven",
+   "path": "src/main/services/assemblyAITranscriptionService.ts",
+   "rule": "js-realtime-class",
+   "line": 133,
+   "code": "state.transcriber = new RealtimeTranscriber({",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 19,
+   "repo": "rehannayeem0786/Voicemed-AI-Agent-Hackathon",
+   "path": "app/main.py",
+   "rule": "voice-agent-api",
+   "line": 126,
+   "code": "ASSEMBLYAI_TOKEN_URL = \"https://agents.assemblyai.com/v1/token\"",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 20,
+   "repo": "diasgc/diasgc.github.io",
+   "path": "arec-t/arec.js",
+   "rule": "v2-streaming-url",
+   "line": 208,
+   "code": "this.socket = new WebSocket(\"wss://api.assemblyai.com/v2/realtime/ws?sample_rate=16000\");",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 21,
+   "repo": "moamen1358/voci",
+   "path": "voci/stt/assemblyai_stt.py",
+   "rule": "retiring-streaming-model",
+   "line": 107,
+   "code": "SpeechModel.universal_streaming_english",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 22,
+   "repo": "thomaspinonlux/tutti",
+   "path": "backend/src/lib/assemblyai.ts",
+   "rule": "word-boost",
+   "line": 91,
+   "code": "`[AssemblyAI] \u23f1  transcribe start | size=${sizeKb}KB | lang=${args.language ?? 'auto'} | word_boost=${JSON.stringify(args.keywords)}`,",
+   "real": false,
+   "why_not": "log message text, not a call"
+  },
+  {
+   "i": 23,
+   "repo": "apexweb-adam/quote-ready",
+   "path": "server.mjs",
+   "rule": "voice-agent-api",
+   "line": 16,
+   "code": "res.setHeader('Content-Security-Policy', \"default-src 'self'; connect-src 'self' wss://agents.assemblyai.com; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri '",
+   "real": false,
+   "why_not": "Content-Security-Policy header, not a call"
+  },
+  {
+   "i": 24,
+   "repo": "gayealiassaikou-dev/Mon-Jarvis-ia",
+   "path": "core/voice_manager.py",
+   "rule": "word-boost",
+   "line": 318,
+   "code": "\"word_boost\": [\"Jarvis\", \"Assistant\", \"mode texte\", \"reviens en texte\"],",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 25,
+   "repo": "pablo-health/pablo",
+   "path": "backend/tests/test_assemblyai_transcription_service.py",
+   "rule": "deprecated-async-model",
+   "line": 419,
+   "code": "service = AssemblyAiTranscriptionService(_settings(assemblyai_speech_model=\"nano\"))",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 26,
+   "repo": "DasolLim/ListenUp",
+   "path": "backend/services/assemblyai/real.py",
+   "rule": "retiring-streaming-model",
+   "line": 33,
+   "code": "SPEECH_MODEL = os.environ.get(\"ASSEMBLYAI_SPEECH_MODEL\", \"universal-streaming-english\")",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 27,
+   "repo": "affromero/pricetoken",
+   "path": "apps/web/src/lib/fetcher/stt-system-prompt.ts",
+   "rule": "retiring-streaming-model",
+   "line": 34,
+   "code": "- AssemblyAI: assemblyai-best, assemblyai-nano, assemblyai-universal-2, assemblyai-universal-2-batch, assemblyai-universal-3-pro-batch, assemblyai-universal-3-pro-streaming, assemblyai-universal-strea",
+   "real": false,
+   "why_not": "text in an LLM prompt listing model names"
+  },
+  {
+   "i": 28,
+   "repo": "hatif03/pocketless",
+   "path": "src/modules/sessions/ui/components/recall-voice-agent.tsx",
+   "rule": "voice-agent-api",
+   "line": 122,
+   "code": "const wsUrl = new URL(\"wss://agents.assemblyai.com/v1/ws\");",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 29,
+   "repo": "revadir/psych-agent",
+   "path": "backend/app/services/asr_service.py",
+   "rule": "word-boost",
+   "line": 66,
+   "code": "\"word_boost\": [\"therapy\", \"patient\", \"diagnosis\", \"symptoms\", \"treatment\", \"DSM\", \"ICD\"]",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 30,
+   "repo": "yoelfme/ia-diario-2026",
+   "path": "week-14/voice-sandwich-demo/components/typescript/src/assemblyai/stt.ts",
+   "rule": "retiring-streaming-model",
+   "line": 129,
+   "code": "\"universal-streaming-english\";",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 31,
+   "repo": "L-vishnupriya/Aria",
+   "path": "ariaaaaa/ariaai/src/lib/ai/sst.ts",
+   "rule": "word-boost",
+   "line": 120,
+   "code": "word_boost: this.agentInstructions.split(\" \"),",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 32,
+   "repo": "tokimwc/meeting-shadow-agent",
+   "path": "scripts/stream_smoke.py",
+   "rule": "retiring-streaming-model",
+   "line": 56,
+   "code": "\"speech_model\": \"universal-3-5-pro\", \"encoding\": \"pcm_s16le\", \"sample_rate\": 16000,",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 33,
+   "repo": "dragonsterm/EasyLedger",
+   "path": "packages/domain/voice.ts",
+   "rule": "voice-agent-api",
+   "line": 837,
+   "code": "const endpoint = new URL('https://agents.assemblyai.com/v1/token');",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 34,
+   "repo": "solvire/fartemis",
+   "path": "scripts/nlp_case_study/03_transcribe_with_assemblyai.py",
+   "rule": "top-level-summarization",
+   "line": 38,
+   "code": "\"auto_chapters\": True,  # Bonus: automatic topic segmentation",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 35,
+   "repo": "x402agent/LobsterLibrary",
+   "path": "voice-agent/server.js",
+   "rule": "voice-agent-api",
+   "line": 50,
+   "code": "const url = new URL(\"https://agents.assemblyai.com/v1/token\");",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 36,
+   "repo": "muhammad62763-sketch/jarvis-ai-assistant",
+   "path": "backend/services/orchestrator.py",
+   "rule": "py-realtime-class",
+   "line": 3,
+   "code": "from infrastructure.assemblyai_client import RealtimeTranscriber",
+   "real": false,
+   "why_not": "imports the developer's own wrapper class of the same name"
+  },
+  {
+   "i": 37,
+   "repo": "Adityazzzzz/GithubSaas",
+   "path": "src/lib/assembly.ts",
+   "rule": "top-level-summarization",
+   "line": 15,
+   "code": "auto_chapters: true,",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 38,
+   "repo": "nizarzkr/tolkee",
+   "path": "lib/assemblyai.ts",
+   "rule": "deprecated-async-model",
+   "line": 76,
+   "code": "speech_model: 'best',          // Universal-2 \u2014 meilleure qualit\u00e9 FR",
+   "real": true,
+   "why_not": ""
+  },
+  {
+   "i": 39,
+   "repo": "Zainab-Junaid/ONIX-Intelligent-Meeting-Assistant",
+   "path": "frontend_2/chrome-extension/onix_extension_v2/server.js",
+   "rule": "top-level-summarization",
+   "line": 256,
+   "code": "summarization: true,",
+   "real": true,
+   "why_not": ""
+  }
+ ]
+}

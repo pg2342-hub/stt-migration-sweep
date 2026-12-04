@@ -1,0 +1,4 @@
+data/files/
+__pycache__/
+*.pyc
+data/collect.log
